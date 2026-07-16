@@ -20,6 +20,8 @@ export interface EnsureCliOptions {
   /** Pin override — bump only alongside re-running the spike suites (AGENTS.md). */
   pin?: string;
   timeoutMs?: number;
+  /** Absolute path to npm (probed via login shell in the app; default relies on PATH). */
+  npmPath?: string;
 }
 
 /** Entry path of the pinned CLI inside an app-managed prefix dir. */
@@ -39,7 +41,7 @@ export async function ensureCliInstalled(
   if (await exists(entry)) return entry;
   await mkdir(prefixDir, { recursive: true });
   const res = await spawnStreaming(
-    'npm',
+    opts.npmPath ?? 'npm',
     ['install', '--prefix', prefixDir, '--no-audit', '--no-fund', opts.pin ?? SKILLS_CLI_PIN],
     { shell: process.platform === 'win32', timeoutMs: opts.timeoutMs ?? 300_000 },
   );
@@ -53,6 +55,13 @@ export interface CliCallOptions {
   cwd: string;
   timeoutMs?: number;
   onLine?: (line: StreamLine) => void;
+  /**
+   * Node executable to run the CLI with. Defaults to process.execPath, which
+   * is correct in tests/headless Node but WRONG inside Electron (that's the
+   * Electron binary, and the runAsNode fuse is disabled) — the app must pass
+   * the user's probed Node here.
+   */
+  nodePath?: string;
 }
 
 /** Direct, shell-free invocation of the installed CLI. */
@@ -61,7 +70,7 @@ export function runSkillsCli(
   args: string[],
   opts: CliCallOptions,
 ): Promise<SpawnResult> {
-  return spawnStreaming(process.execPath, [entry, ...args], {
+  return spawnStreaming(opts.nodePath ?? process.execPath, [entry, ...args], {
     cwd: opts.cwd,
     timeoutMs: opts.timeoutMs ?? 180_000,
     shell: false,
@@ -80,6 +89,7 @@ export interface MutationReport {
 
 export interface AddParams {
   entry: string;
+  nodePath?: string;
   projectDir: string;
   source: string;
   skills: string[];
@@ -100,6 +110,7 @@ export async function addSkills(p: AddParams): Promise<MutationReport> {
     cwd: p.projectDir,
     ...(p.timeoutMs !== undefined ? { timeoutMs: p.timeoutMs } : {}),
     ...(p.onLine ? { onLine: p.onLine } : {}),
+    ...(p.nodePath !== undefined ? { nodePath: p.nodePath } : {}),
   });
 
   const notes: string[] = [];
@@ -118,6 +129,7 @@ export async function addSkills(p: AddParams): Promise<MutationReport> {
 
 export interface RemoveParams {
   entry: string;
+  nodePath?: string;
   projectDir: string;
   skills: string[];
   /** Specific agents, or 'all' to clear placements AND the canonical folder. */
@@ -139,6 +151,7 @@ export async function removeSkills(p: RemoveParams): Promise<MutationReport> {
     cwd: p.projectDir,
     ...(p.timeoutMs !== undefined ? { timeoutMs: p.timeoutMs } : {}),
     ...(p.onLine ? { onLine: p.onLine } : {}),
+    ...(p.nodePath !== undefined ? { nodePath: p.nodePath } : {}),
   });
 
   const notes: string[] = [];
@@ -170,6 +183,7 @@ export async function removeSkills(p: RemoveParams): Promise<MutationReport> {
 
 export interface UpdateParams {
   entry: string;
+  nodePath?: string;
   projectDir: string;
   /** Restrict to specific skills (recommended — review-then-update, D8). */
   skills: string[];
@@ -184,6 +198,7 @@ export async function updateSkills(p: UpdateParams): Promise<MutationReport> {
     cwd: p.projectDir,
     ...(p.timeoutMs !== undefined ? { timeoutMs: p.timeoutMs } : {}),
     ...(p.onLine ? { onLine: p.onLine } : {}),
+    ...(p.nodePath !== undefined ? { nodePath: p.nodePath } : {}),
   });
   const notes: string[] = [];
   let verified = result.code === 0;

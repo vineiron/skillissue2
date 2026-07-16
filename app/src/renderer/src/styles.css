@@ -326,3 +326,92 @@ kbd {
   white-space: nowrap;
   max-width: 55%;
 }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  z-index: 20;
+}
+.dialog {
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  width: min(560px, 92vw);
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dialog h2 {
+  margin: 0;
+}
+.dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.dialog input[type='text'],
+.dialog input:not([type]) {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.dialog fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px;
+}
+.agent-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.skill-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 10px;
+}
+.small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.ok {
+  color: #3a9d5d;
+}
+.bad {
+  color: var(--error);
+}
+.notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+.output {
+  font-size: 0.75rem;
+  overflow-x: auto;
+  background: var(--hover);
+  padding: 10px;
+  border-radius: 6px;
+}

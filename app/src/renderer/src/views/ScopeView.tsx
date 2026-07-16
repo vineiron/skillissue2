@@ -1,18 +1,27 @@
-import type { FindingDto, SkillDto, SnapshotDto } from '../../../shared/ipc';
+import { useState } from 'react';
+import type { FindingDto, MutationReportDto, SkillDto, SnapshotDto } from '../../../shared/ipc';
 import type { Route } from '../App';
+import { AddSkillDialog } from './AddSkillDialog';
 import { Badges } from './FleetView';
+import { MutationResult } from './MutationResult';
 
 export function ScopeView({
   snapshot,
   scope,
   onBack,
   onRemoveProject,
+  onSnapshot,
 }: {
   snapshot: SnapshotDto;
   scope: Extract<Route, { kind: 'project' | 'global' }>;
   onBack: () => void;
   onRemoveProject: (root: string) => void;
+  onSnapshot: (snap: SnapshotDto) => void;
 }) {
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [report, setReport] = useState<MutationReportDto | null>(null);
+
   const project =
     scope.kind === 'project' ? snapshot.projects.find((p) => p.root === scope.root) : undefined;
   if (scope.kind === 'project' && !project) {
@@ -33,6 +42,59 @@ export function ScopeView({
   );
   const skillFindings = (skill: SkillDto) => findings.filter((f) => f.skill === skill.id);
   const scopeFindings = findings.filter((f) => !skills.some((s) => s.id === f.skill));
+
+  const runMutation = async (
+    label: string,
+    op: () => Promise<{ report: MutationReportDto; snapshot: SnapshotDto } | null>,
+  ) => {
+    setBusy(label);
+    try {
+      const res = await op();
+      if (res) {
+        setReport(res.report);
+        onSnapshot(res.snapshot);
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const updateSkill = (skill: SkillDto) => {
+    if (!project) return;
+    const risks = skillFindings(skill).filter((f) =>
+      ['diverged', 'locally-modified', 'copy-drift'].includes(f.type),
+    );
+    const warning =
+      risks.length > 0
+        ? `⚠ REVIEW FIRST — this skill has:\n${risks.map((r) => `• ${r.type}: ${r.evidence}`).join('\n')}\n\nUpdating may clobber local changes.\n\n`
+        : '';
+    if (!window.confirm(`${warning}Update "${skill.name}" from its source now?`)) return;
+    void runMutation(`updating ${skill.name}…`, () =>
+      window.skillissue2.updateSkills({ projectRoot: project.root, skills: [skill.name] }),
+    );
+  };
+
+  const removeSkill = (skill: SkillDto) => {
+    if (!project) return;
+    const placementList =
+      skill.placements.map((p) => `• ${p.agent} (${p.kind})`).join('\n') || '• canonical only';
+    if (
+      !window.confirm(
+        `Remove "${skill.name}" for ALL agents?\n\nThis deletes the canonical folder and these placements:\n${placementList}`,
+      )
+    )
+      return;
+    void runMutation(`removing ${skill.name}…`, () =>
+      window.skillissue2.removeSkill({
+        projectRoot: project.root,
+        skill: skill.name,
+        agents: 'all',
+        expectGonePaths: [skill.canonicalPath, ...skill.placements.map((p) => p.path)].filter((p) =>
+          p.startsWith(project.root),
+        ),
+      }),
+    );
+  };
 
   return (
     <main className="page">
@@ -56,9 +118,18 @@ export function ScopeView({
         </div>
         <div className="actions">
           <Badges counts={counts} />
-          {project && <button onClick={() => onRemoveProject(project.root)}>Unregister</button>}
+          {project && (
+            <>
+              <button disabled={busy !== null} onClick={() => setAdding(true)}>
+                Add skill…
+              </button>
+              <button onClick={() => onRemoveProject(project.root)}>Unregister</button>
+            </>
+          )}
         </div>
       </div>
+
+      {busy && <p className="hint-inline">{busy}</p>}
 
       {skills.length === 0 ? (
         <p className="hint">No skills found in this scope.</p>
@@ -86,6 +157,32 @@ export function ScopeView({
                 </span>
               </div>
               <FindingList findings={skillFindings(skill)} />
+              <div className="skill-actions">
+                <button
+                  className="linklike small"
+                  onClick={() => void window.skillissue2.reveal(skill.canonicalPath)}
+                >
+                  reveal
+                </button>
+                {project && !skill.alias && (
+                  <>
+                    <button
+                      className="linklike small"
+                      disabled={busy !== null}
+                      onClick={() => updateSkill(skill)}
+                    >
+                      update
+                    </button>
+                    <button
+                      className="linklike small"
+                      disabled={busy !== null}
+                      onClick={() => removeSkill(skill)}
+                    >
+                      remove
+                    </button>
+                  </>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -97,6 +194,25 @@ export function ScopeView({
           <FindingList findings={scopeFindings} />
         </section>
       )}
+
+      {adding && project && (
+        <AddSkillDialog
+          onClose={() => setAdding(false)}
+          onSubmit={(source, skillNames, agents) => {
+            setAdding(false);
+            void runMutation(`installing from ${source}…`, () =>
+              window.skillissue2.addSkill({
+                projectRoot: project.root,
+                source,
+                skills: skillNames,
+                agents,
+              }),
+            );
+          }}
+        />
+      )}
+
+      {report && <MutationResult report={report} onClose={() => setReport(null)} />}
     </main>
   );
 }

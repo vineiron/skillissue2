@@ -73,6 +73,12 @@ export class StateService {
   isRegistered(root: string): boolean {
     return this.registry.projects.some((p) => p.path === root);
   }
+
+  /** Reveal/reads are limited to registered roots and the user's home dir. */
+  isPathVisible(path: string): boolean {
+    const p = resolve(path);
+    return p.startsWith(homedir()) || this.registry.projects.some((r) => p.startsWith(r.path));
+  }
 }
 
 function toDto(snap: AppSnapshot): SnapshotDto {
@@ -128,7 +134,7 @@ function skillToDto(s: ScannedSkill): SkillDto {
     ...(s.alias !== undefined ? { alias: s.alias } : {}),
     scope: s.scope,
     canonicalPath: s.canonicalPath,
-    placements: s.placements.map((pl) => ({ agent: pl.agent, kind: pl.kind })),
+    placements: s.placements.map((pl) => ({ agent: pl.agent, kind: pl.kind, path: pl.path })),
     ...(typeof entry?.['source'] === 'string' ? { source: entry['source'] as string } : {}),
     ...(typeof entry?.['sourceType'] === 'string'
       ? { sourceType: entry['sourceType'] as string }

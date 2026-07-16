@@ -1,7 +1,21 @@
 // Preload — the only bridge between renderer and main. Exposes a minimal,
 // explicit function surface via contextBridge; never raw ipcRenderer.
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AddProjectResult, SnapshotDto, VersionInfo } from '../shared/ipc.js';
+import type {
+  AddProjectResult,
+  AddSkillRequest,
+  EnvReport,
+  MutationReportDto,
+  RemoveSkillRequest,
+  SnapshotDto,
+  UpdateSkillsRequest,
+  VersionInfo,
+} from '../shared/ipc.js';
+
+export interface MutationResponse {
+  report: MutationReportDto;
+  snapshot: SnapshotDto;
+}
 
 const api = {
   ping: (): Promise<VersionInfo> => ipcRenderer.invoke('app:ping'),
@@ -10,6 +24,14 @@ const api = {
   addProject: (): Promise<AddProjectResult> => ipcRenderer.invoke('projects:add'),
   removeProject: (root: string): Promise<SnapshotDto | null> =>
     ipcRenderer.invoke('projects:remove', root),
+  getEnv: (): Promise<EnvReport> => ipcRenderer.invoke('env:get'),
+  addSkill: (req: AddSkillRequest): Promise<MutationResponse | null> =>
+    ipcRenderer.invoke('skills:add', req),
+  removeSkill: (req: RemoveSkillRequest): Promise<MutationResponse | null> =>
+    ipcRenderer.invoke('skills:remove', req),
+  updateSkills: (req: UpdateSkillsRequest): Promise<MutationResponse | null> =>
+    ipcRenderer.invoke('skills:update', req),
+  reveal: (path: string): Promise<void> => ipcRenderer.invoke('skills:reveal', path),
 };
 
 export type Skillissue2Api = typeof api;

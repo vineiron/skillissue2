@@ -9,7 +9,7 @@ export interface SkillDto {
   alias?: string;
   scope: 'project' | 'global';
   canonicalPath: string;
-  placements: Array<{ agent: string; kind: 'direct' | 'symlink' | 'copy' }>;
+  placements: Array<{ agent: string; kind: 'direct' | 'symlink' | 'copy'; path: string }>;
   source?: string;
   sourceType?: string;
 }
@@ -58,4 +58,41 @@ export interface VersionInfo {
   app: string;
   core: string;
   electron: string;
+}
+
+export interface EnvReport {
+  ok: boolean;
+  nodePath: string | null;
+  npmPath: string | null;
+  nodeVersion: string | null;
+  detail: string;
+}
+
+export interface MutationReportDto {
+  op: 'add' | 'remove' | 'update';
+  /** Exit code was zero. NOT the same as verified — exit codes lie. */
+  ok: boolean;
+  /** Disk state matched the expected outcome. */
+  verified: boolean;
+  notes: string[];
+  outputTail: string[];
+}
+
+export interface AddSkillRequest {
+  projectRoot: string;
+  source: string;
+  skills: string[];
+  agents: string[];
+}
+
+export interface RemoveSkillRequest {
+  projectRoot: string;
+  skill: string;
+  agents: string[] | 'all';
+  expectGonePaths: string[];
+}
+
+export interface UpdateSkillsRequest {
+  projectRoot: string;
+  skills: string[];
 }

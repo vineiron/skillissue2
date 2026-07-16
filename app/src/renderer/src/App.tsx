@@ -115,6 +115,7 @@ export function App() {
           snapshot={snapshot}
           scope={route}
           onBack={() => setRoute({ kind: 'fleet' })}
+          onSnapshot={setSnapshot}
           onRemoveProject={async (root) => {
             const snap = await window.skillissue2.removeProject(root);
             if (snap) {

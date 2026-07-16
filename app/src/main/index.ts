@@ -5,12 +5,23 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 import { CORE_VERSION } from '@skillissue2/core';
+import { probeEnvironment } from './env.js';
+import { MutationService } from './mutations.js';
 import { StateService } from './state.js';
-import type { AddProjectResult } from '../shared/ipc.js';
+import type {
+  AddProjectResult,
+  AddSkillRequest,
+  RemoveSkillRequest,
+  UpdateSkillsRequest,
+} from '../shared/ipc.js';
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL'];
 
 const state = new StateService(join(app.getPath('userData'), 'sidecar'));
+const mutations = new MutationService(app.getPath('userData'));
+
+const isStringArray = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === 'string');
 
 function registerIpc(): void {
   ipcMain.handle('app:ping', () => ({
@@ -41,6 +52,74 @@ function registerIpc(): void {
     if (typeof root !== 'string' || !state.isRegistered(root)) return null;
     await state.removeProject(root);
     return state.refresh();
+  });
+
+  ipcMain.handle('env:get', () => probeEnvironment());
+
+  ipcMain.handle('skills:add', async (_event, req: unknown) => {
+    const r = req as AddSkillRequest;
+    if (
+      !r ||
+      typeof r.projectRoot !== 'string' ||
+      !state.isRegistered(r.projectRoot) ||
+      typeof r.source !== 'string' ||
+      r.source.length === 0 ||
+      !isStringArray(r.skills) ||
+      !isStringArray(r.agents)
+    ) {
+      return null;
+    }
+    const report = await mutations.add({
+      projectDir: r.projectRoot,
+      source: r.source,
+      skills: r.skills,
+      agents: r.agents,
+    });
+    return { report, snapshot: await state.refresh() };
+  });
+
+  ipcMain.handle('skills:remove', async (_event, req: unknown) => {
+    const r = req as RemoveSkillRequest;
+    if (
+      !r ||
+      typeof r.projectRoot !== 'string' ||
+      !state.isRegistered(r.projectRoot) ||
+      typeof r.skill !== 'string' ||
+      !(r.agents === 'all' || isStringArray(r.agents)) ||
+      !isStringArray(r.expectGonePaths) ||
+      !r.expectGonePaths.every((p) => p.startsWith(r.projectRoot))
+    ) {
+      return null;
+    }
+    const report = await mutations.remove({
+      projectDir: r.projectRoot,
+      skills: [r.skill],
+      agents: r.agents,
+      expectGonePaths: r.expectGonePaths,
+    });
+    return { report, snapshot: await state.refresh() };
+  });
+
+  ipcMain.handle('skills:update', async (_event, req: unknown) => {
+    const r = req as UpdateSkillsRequest;
+    if (
+      !r ||
+      typeof r.projectRoot !== 'string' ||
+      !state.isRegistered(r.projectRoot) ||
+      !isStringArray(r.skills) ||
+      r.skills.length === 0
+    ) {
+      return null;
+    }
+    const report = await mutations.update({ projectDir: r.projectRoot, skills: r.skills });
+    return { report, snapshot: await state.refresh() };
+  });
+
+  ipcMain.handle('skills:reveal', (_event, path: unknown) => {
+    if (typeof path !== 'string') return;
+    // Only reveal paths inside a registered project or the user's home.
+    if (!state.isPathVisible(path)) return;
+    shell.showItemInFolder(path);
   });
 }
 
