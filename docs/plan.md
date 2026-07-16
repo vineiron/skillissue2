@@ -21,7 +21,7 @@ The §8 verification tasks that could invalidate design choices went first:
 
 **Exit:** `pnpm dev` opens the hardened empty shell on macOS + Windows; CI green; release-smoke passes.
 
-## Phase 2 — Core engines (headless, test-first) · L
+## Phase 2 — Core engines (headless, test-first) · L · ✅ DONE 2026-07-16 ([.plans/04](../.plans/04-phase2-core-engines.md), 67 tests)
 
 Build order follows the dependency chain, all in `core/` with fixtures (real skill folders + real lockfiles as golden files):
 
