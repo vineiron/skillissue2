@@ -27,7 +27,8 @@ All 14 checks pass on macOS locally **and on `windows-latest` + `macos-latest` i
 
 ## Upstream quirks confirmed (Mutator/doctor requirements, not surprises to fix)
 
-1. **`remove -a <agent>` can be a total no-op that reports success** (exit 0, "Successfully removed 1 skill(s)", zero files deleted, lock entry intact). Cause, from `src/remove.ts`: the canonical folder is only deleted when no *other detected agent on the machine* is using it — and for universal-dir agents the "in use" check is satisfied by the canonical folder's own existence. On any dev machine with 2+ agents installed, single-agent removes never delete canonical content.
+1. ⚠ **CORRECTION (2026-07-16, incident .plans/06):** statements below about `remove -s`/`--all` were wrong — `remove` has NO `-s` flag (silently ignored; names are positional) and `--all` selects EVERY installed skill. Correct targeted removal: `remove <name> [-a agent] -y`.
+2. **`remove -a <agent>` can be a total no-op that reports success** (exit 0, "Successfully removed 1 skill(s)", zero files deleted, lock entry intact). Cause, from `src/remove.ts`: the canonical folder is only deleted when no *other detected agent on the machine* is using it — and for universal-dir agents the "in use" check is satisfied by the canonical folder's own existence. On any dev machine with 2+ agents installed, single-agent removes never delete canonical content.
 2. **`remove --all` deletes the files but leaves a stale `skills-lock.json` entry** pointing at nothing.
 3. **The blob fast-path silently falls back to `git clone`** (observed live: the same `add` recorded the server `snapshotHash` in one run and the local disk hash in another) — reconfirming spike #2's rule that lock hashes are opaque tokens, never content proofs.
 

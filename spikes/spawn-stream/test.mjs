@@ -93,12 +93,15 @@ if (entry) {
   // "Successfully removed", nothing deleted. Only `--all` reliably clears canonical,
   // and even then the project lockfile entry is left behind (stale). The Mutator must
   // verify outcomes on disk, never trust exit codes.
-  const rem = await runViaEntry(entry, ['remove', '-s', 'deploy-to-vercel', '--all', '-y'], {
+  // Verified semantics (.plans/06): remove takes POSITIONAL names (no -s flag
+  // exists), omitting -a targets all agents incl. canonical, and --all means
+  // "remove EVERY installed skill" — never use it for targeted removal.
+  const rem = await runViaEntry(entry, ['remove', 'deploy-to-vercel', '-y'], {
     cwd: proj,
     timeoutMs: 180_000,
   });
-  check('B: remove --all exits 0', rem.code === 0);
-  check('B: SKILL.md gone after remove --all', !(await exists(skillMd)));
+  check('B: targeted remove exits 0', rem.code === 0);
+  check('B: SKILL.md gone after targeted remove', !(await exists(skillMd)));
 }
 
 // 4) Watchdog: long-running child gets tree-killed at timeout

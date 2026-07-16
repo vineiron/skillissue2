@@ -60,6 +60,7 @@ export class MutationService {
     skills: string[];
     agents: string[] | 'all';
     expectGonePaths: string[];
+    expectSurvivePaths?: string[];
   }): Promise<MutationReportDto> {
     const prep = await this.prepare();
     if (!prep.ok) return failure('remove', prep.reason);
@@ -70,6 +71,7 @@ export class MutationService {
       skills: params.skills,
       agents: params.agents,
       expectGonePaths: params.expectGonePaths,
+      ...(params.expectSurvivePaths ? { expectSurvivePaths: params.expectSurvivePaths } : {}),
     });
     // The CLI verifiably leaves stale lock entries after remove (.plans/02).
     // After a disk-verified full removal, clean up exactly what we removed

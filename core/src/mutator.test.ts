@@ -13,28 +13,43 @@ let dir: string;
 let fakeCli: string;
 let proj: string;
 
-// argv: <cmd> ... — add creates canonical skill dirs; remove without --all
-// exits 0 WITHOUT deleting (the real CLI's verified no-op mode); --all deletes.
+// Models the REAL CLI's verified semantics (.plans/02, .plans/06):
+// add: -s flags select skills. remove: skill names are POSITIONAL (-s is
+// silently ignored); no -a → remove named skills incl. canonical; -a <agent>
+// → exit-0 no-op when other agents exist (the lying mode); --all → remove
+// EVERY installed skill (the footgun that caused incident .plans/06).
 const FAKE_CLI = `
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const args = process.argv.slice(2);
 const cmd = args[0];
-const skills = [];
-for (let i = 0; i < args.length; i++) if (args[i] === '-s') skills.push(args[i + 1]);
+const rest = args.slice(1);
+const canonical = join(process.cwd(), '.agents', 'skills');
 if (cmd === 'add') {
+  const skills = [];
+  for (let i = 0; i < rest.length; i++) if (rest[i] === '-s') skills.push(rest[i + 1]);
   for (const s of skills) {
-    const d = join(process.cwd(), '.agents', 'skills', s);
+    const d = join(canonical, s);
     mkdirSync(d, { recursive: true });
-    writeFileSync(join(d, 'SKILL.md'), '---\\nname: ' + s + '\\ndescription: d\\n---\\nb');
+    writeFileSync(join(d, 'SKILL.md'), 'name: ' + s);
     console.log('installed ' + s);
   }
 } else if (cmd === 'remove') {
-  if (args.includes('--all')) {
-    for (const s of skills) rmSync(join(process.cwd(), '.agents', 'skills', s), { recursive: true, force: true });
-    console.log('Successfully removed ' + skills.length + ' skill(s)');
+  const positional = [];
+  let hasAgent = false;
+  for (let i = 0; i < rest.length; i++) {
+    const t = rest[i];
+    if (t === '-a' || t === '--agent') { hasAgent = true; i++; }
+    else if (!t.startsWith('-')) positional.push(t);
+  }
+  if (rest.includes('--all')) {
+    for (const s of readdirSync(canonical)) rmSync(join(canonical, s), { recursive: true, force: true });
+    console.log('Successfully removed all skill(s)');
+  } else if (hasAgent) {
+    console.log('Successfully removed ' + positional.length + ' skill(s)'); // lies, deletes nothing
   } else {
-    console.log('Successfully removed ' + skills.length + ' skill(s)'); // lies, deletes nothing
+    for (const s of positional) rmSync(join(canonical, s), { recursive: true, force: true });
+    console.log('Successfully removed ' + positional.length + ' skill(s)');
   }
 }
 process.exit(0);
@@ -58,7 +73,7 @@ describe('mutator (against the fake CLI)', () => {
       entry: fakeCli,
       projectDir: proj,
       source: 'o/r',
-      skills: ['alpha'],
+      skills: ['alpha', 'beta'],
       agents: ['codex'],
     });
     expect(report.result.code).toBe(0);
@@ -66,7 +81,7 @@ describe('mutator (against the fake CLI)', () => {
     expect(report.result.lines.some((l) => l.line.includes('installed alpha'))).toBe(true);
   });
 
-  it('exit-0 no-op remove is caught by disk verification', async () => {
+  it('exit-0 no-op remove (per-agent mode) is caught by disk verification', async () => {
     const report = await removeSkills({
       entry: fakeCli,
       projectDir: proj,
@@ -79,15 +94,40 @@ describe('mutator (against the fake CLI)', () => {
     expect(report.notes.join(' ')).toMatch(/STILL EXISTS/);
   });
 
-  it('remove --all verifies the canonical folder is gone', async () => {
+  it('remove-for-all-agents removes ONLY the named skill — siblings survive (incident .plans/06)', async () => {
     const report = await removeSkills({
       entry: fakeCli,
       projectDir: proj,
       skills: ['alpha'],
       agents: 'all',
+      expectSurvivePaths: [join(proj, '.agents', 'skills', 'beta')],
     });
     expect(report.verified).toBe(true);
     expect(report.notes.join(' ')).toMatch(/canonical folder removed/);
+    expect(report.notes.join(' ')).not.toMatch(/COLLATERAL/);
+  });
+
+  it('collateral removal trips the survive check', async () => {
+    // Re-add alpha, then simulate the --all footgun by asking the fake CLI
+    // directly; the survive-check must catch a vanished sibling.
+    await addSkills({
+      entry: fakeCli,
+      projectDir: proj,
+      source: 'o/r',
+      skills: ['alpha'],
+      agents: ['codex'],
+    });
+    const { spawnStreaming } = await import('./spawn.js');
+    await spawnStreaming(process.execPath, [fakeCli, 'remove', '--all', '-y'], { cwd: proj });
+    const report = await removeSkills({
+      entry: fakeCli,
+      projectDir: proj,
+      skills: ['alpha'],
+      agents: 'all',
+      expectSurvivePaths: [join(proj, '.agents', 'skills', 'beta')],
+    });
+    expect(report.verified).toBe(false);
+    expect(report.notes.join(' ')).toMatch(/COLLATERAL REMOVAL/);
   });
 });
 

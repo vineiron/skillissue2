@@ -136,15 +136,25 @@ export interface RemoveParams {
   agents: string[] | 'all';
   /** Placement paths expected to disappear (from the pre-mutation scan). */
   expectGonePaths?: string[];
+  /**
+   * Canonical paths of skills that must SURVIVE this removal (the project's
+   * other skills). Over-removal tripwire — added after incident .plans/06,
+   * where a misunderstood --all flag removed every skill in a project.
+   */
+  expectSurvivePaths?: string[];
   timeoutMs?: number;
   onLine?: (line: StreamLine) => void;
 }
 
 export async function removeSkills(p: RemoveParams): Promise<MutationReport> {
+  // VERIFIED SEMANTICS (src/remove.ts, .plans/06): skill names are POSITIONAL
+  // (remove has no -s flag — it gets silently ignored); omitting -a targets
+  // ALL agents and removes the canonical folder; `--all` means "remove EVERY
+  // installed skill" and must never be emitted.
   const args = [
     'remove',
-    ...p.skills.flatMap((s) => ['-s', s]),
-    ...(p.agents === 'all' ? ['--all'] : p.agents.flatMap((a) => ['-a', a])),
+    ...p.skills,
+    ...(p.agents === 'all' ? [] : p.agents.flatMap((a) => ['-a', a])),
     '-y',
   ];
   const result = await runSkillsCli(p.entry, args, {
@@ -176,6 +186,14 @@ export async function removeSkills(p: RemoveParams): Promise<MutationReport> {
       notes.push(`placement STILL EXISTS: ${path} (known CLI no-op mode, .plans/02)`);
     } else {
       notes.push(`placement removed: ${path}`);
+    }
+  }
+  for (const path of p.expectSurvivePaths ?? []) {
+    if (!(await exists(path))) {
+      verified = false;
+      notes.push(
+        `COLLATERAL REMOVAL: ${path} disappeared — this operation touched skills it should not have`,
+      );
     }
   }
   return { op: 'remove', args, result, verified, notes };

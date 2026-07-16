@@ -90,7 +90,8 @@ function registerIpc(): void {
       typeof r.skill !== 'string' ||
       !(r.agents === 'all' || isStringArray(r.agents)) ||
       !isStringArray(r.expectGonePaths) ||
-      !r.expectGonePaths.every((p) => p.startsWith(r.projectRoot))
+      !r.expectGonePaths.every((p) => p.startsWith(r.projectRoot)) ||
+      !isStringArray(r.expectSurvivePaths)
     ) {
       return null;
     }
@@ -99,6 +100,7 @@ function registerIpc(): void {
       skills: [r.skill],
       agents: r.agents,
       expectGonePaths: r.expectGonePaths,
+      expectSurvivePaths: r.expectSurvivePaths,
     });
     return { report, snapshot: await state.refresh() };
   });

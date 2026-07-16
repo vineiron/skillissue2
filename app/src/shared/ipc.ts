@@ -90,6 +90,8 @@ export interface RemoveSkillRequest {
   skill: string;
   agents: string[] | 'all';
   expectGonePaths: string[];
+  /** Canonical paths of the project's OTHER skills — over-removal tripwire. */
+  expectSurvivePaths: string[];
 }
 
 export interface UpdateSkillsRequest {

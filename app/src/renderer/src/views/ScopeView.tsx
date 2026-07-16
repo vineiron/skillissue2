@@ -122,6 +122,11 @@ export function ScopeView({
         expectGonePaths: [skill.canonicalPath, ...skill.placements.map((p) => p.path)].filter((p) =>
           p.startsWith(project.root),
         ),
+        // Over-removal tripwire (.plans/06): every other skill must survive.
+        expectSurvivePaths: skills
+          .filter((s) => s.id !== skill.id)
+          .map((s) => s.canonicalPath)
+          .filter((p) => p.startsWith(project.root)),
       }),
     );
   };
