@@ -10,6 +10,10 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
     build: {
       rollupOptions: {
+        // 'electron' must stay a runtime require: with a custom output config the
+        // bundler otherwise resolves it to the npm package (the binary-path shim),
+        // silently replacing contextBridge/ipcRenderer with garbage.
+        external: ['electron'],
         // Sandboxed renderers (sandbox: true) can only load CommonJS preloads;
         // without this the ESM package type makes electron-vite emit .mjs and
         // the bridge silently never loads (blank window).
