@@ -11,9 +11,12 @@ export function App() {
   const [versions, setVersions] = useState<Versions | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
+  const bridgeOk = 'skillissue2' in window;
+
   useEffect(() => {
+    if (!bridgeOk) return;
     void window.skillissue2.ping().then(setVersions);
-  }, []);
+  }, [bridgeOk]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -36,6 +39,11 @@ export function App() {
       {versions && (
         <p className="versions">
           app {versions.app} · core {versions.core} · electron {versions.electron}
+        </p>
+      )}
+      {!bridgeOk && (
+        <p className="versions" role="alert">
+          preload bridge missing — window.skillissue2 is undefined (check preload build format)
         </p>
       )}
       <Palette open={paletteOpen} onOpenChange={setPaletteOpen} />
