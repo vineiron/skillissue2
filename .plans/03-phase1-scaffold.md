@@ -26,8 +26,15 @@ pnpm workspace (`pnpm-workspace.yaml`, catalog for shared versions, `onlyBuiltDe
 ## Exit criterion status
 
 - `pnpm typecheck` / `pnpm lint` / `pnpm test` — green locally.
-- `pnpm dev` opens the hardened shell with the working ⌘K palette (verify on your machine; CI can't open windows).
+- ✅ `pnpm dev` verified on the maintainer's machine (2026-07-16): shell opens, version line renders (renderer → preload bridge → main → core round-trip), ⌘K palette works.
 - Packaging smoke: local macOS dmg build + CI matrix on push.
+
+## Post-scaffold fixes worth remembering (both silent-failure modes)
+
+1. **Sandboxed preloads must be CJS** — ESM package type made electron-vite emit `.mjs`; the sandboxed renderer refuses it without any error. Forced `format: 'cjs'`, `entryFileNames: '[name].cjs'`.
+2. **`external: ['electron']` must be explicit** once a custom rollup output config exists — otherwise the bundler inlines the npm `electron` package (the binary-path shim) and `contextBridge` is undefined while the preload "loads fine".
+3. The renderer now shows a visible "preload bridge missing" alert instead of a blank window if either ever regresses.
+4. Debugging note: the app's own single-instance lock makes stale dev instances swallow new launches silently — kill the old `pnpm dev` first.
 
 ## Deferred within Phase 1
 
