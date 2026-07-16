@@ -148,7 +148,7 @@ Recommended repo shape at scaffold time regardless of O2: `core/` (headless engi
 Tracked here so "verify later" is a commitment, not a vibe:
 
 1. ~~**`computedHash` recipe**~~ — **DONE 2026-07-16** ([.plans/01-spike-computed-hash.md](../.plans/01-spike-computed-hash.md), `spikes/computed-hash/hash.mjs`): recipe reproduced byte-exactly (sha256 over relPath+content, localeCompare sort, symlinks excluded). Key finding: blob-path installs store the server's opaque `snapshotHash` instead — §3.2 rule 4 updated to a match-or-inconclusive procedure.
-2. **`gh skill` provenance scheme**: where it installs, what it records, whether it writes/reads the `skills` lock formats; extend the provenance layer accordingly.
+2. **`gh skill` provenance scheme** — **moved to post-v1 backlog** (2026-07-16, user call; see [plan.md](plan.md)): our app never invokes `gh skill`; unknown provenance already degrades honestly. Revisit only on real user demand.
 3. **Tauri shell streaming** (if Tauri wins O2): confirm line-by-line stdout/stderr streaming API for spawned processes.
 4. **Unsigned auto-update spike** (§7.2) on the winning framework.
 5. **WSL fast-follow design**: `wsl.exe -e` mutation path + in-distro Node probe + path mapping.

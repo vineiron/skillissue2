@@ -2,16 +2,14 @@
 
 Status: active as of 2026-07-16. Grounded in [decisions.md](decisions.md) (D1–D21) and the locked [architecture.md](architecture.md). Phases are sequential; each has an exit criterion. No dates — this is a solo-paced OSS project; sizes are rough (S/M/L).
 
-## Phase 0 — De-risk spikes (before feature code) · M
+## Phase 0 — De-risk spikes (before feature code) · M · ✅ DONE 2026-07-16
 
-The §8 verification tasks that could invalidate design choices go first:
+The §8 verification tasks that could invalidate design choices went first:
 
-1. **Windows `npx skills` spawn+stream spike** (§8.8) — Electron main process: spawn via `child_process` (cross-spawn / `shell:true` for the `.cmd` shim, CVE-2024-27980-aware), stream stdout/stderr line events to the renderer, kill/timeout watchdog, login-shell Node ≥18 probe. Must pass on real Windows, not just macOS.
-2. **`computedHash` golden tests** (§8.1) — extract the exact hashing recipe from vercel-labs/skills source; reproduce a real lockfile `computedHash` from a real install. The doctor's tier-4 baseline depends on it.
-3. **Release pipeline skeleton** (§8.7) — electron-builder vs Forge decided here (builder favored for update tooling maturity; note its volunteer-maintained risk, Forge is the fallback). Unsigned macOS build **with ad-hoc codesign step** (`codesign --sign -`) + Windows NSIS, uploaded to a draft GitHub Release from CI, plus the "new release available → GitHub Releases" prompt (no in-place auto-update while unsigned, per D14 reality check).
-4. **`gh skill` provenance check** (§8.2) — install a skill with `gh skill` on a scratch machine/dir; document where it lands and what provenance it records; extend the provenance layer design if needed.
-
-**Exit:** all four spikes documented in `.plans/` with go/no-go notes; any architecture deltas logged in decisions.md.
+1. ✅ **Windows `skills` CLI spawn+stream spike** (§8.8) — [.plans/02-spike-spawn-stream.md](../.plans/02-spike-spawn-stream.md), CI-validated on windows-latest + macos-latest. Verdict: pinned npm-prefix install + direct `node cli.mjs` spawn (no shell, ~10× faster than npx); exit codes lie — verify outcomes on disk.
+2. ✅ **`computedHash` golden tests** (§8.1) — [.plans/01-spike-computed-hash.md](../.plans/01-spike-computed-hash.md). Recipe reproduced byte-exactly; blob installs store an opaque server hash → §3.2 rule 4 corrected to match-or-inconclusive.
+3. ↪ **Release pipeline skeleton** (§8.7) — folded into Phase 1 (needs a minimal Electron shell to build). electron-builder vs Forge decided there; unsigned + ad-hoc codesign + draft GitHub Release + "new release available" prompt.
+4. ✂ **`gh skill` provenance check** — **cut from Phase 0** (2026-07-16, user call): our app never invokes `gh skill`; this is read-side compatibility for users of a different installer, and the provenance layer already degrades honestly (unknown → staleness-unknown + snapshot baseline). Moved to the post-v1 backlog.
 
 ## Phase 1 — Scaffold · S
 
@@ -61,4 +59,5 @@ Unsigned (ad-hoc-signed on macOS) builds for macOS arm64+x64 and Windows x64 via
 3. WSL-hosted projects (`wsl.exe -e` mutation path, §8.5).
 4. File watching (chokidar bounded-depth or @parcel/watcher) → live doctor.
 5. Linux builds (D1).
-6. Registry search/browse (D18 revisit) · shareable preset files (D4 revisit) · brew/winget (D16) · nightly channel (D15) — each on demand.
+6. `gh skill` provenance reading (§8.2) — only if users show up with gh-installed skills wanting full doctor status; the pluggable provenance layer makes this a bolt-on.
+7. Registry search/browse (D18 revisit) · shareable preset files (D4 revisit) · brew/winget (D16) · nightly channel (D15) — each on demand.
