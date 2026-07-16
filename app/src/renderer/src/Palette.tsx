@@ -1,37 +1,45 @@
-import { Command } from 'cmdk';
+import { Command as Cmdk } from 'cmdk';
 
-// Placeholder command registry — Phase 3 replaces this with the real
-// palette command registry (architecture §3.5). The point of wiring cmdk
-// in the scaffold is proving the core interaction on both OS webviews.
-const COMMANDS = [
-  { id: 'projects.add', label: 'Add project…' },
-  { id: 'doctor.run', label: 'Run doctor' },
-  { id: 'app.refresh', label: 'Refresh' },
-];
+export interface Command {
+  id: string;
+  label: string;
+  detail?: string;
+  run: () => void;
+}
 
 export function Palette({
   open,
   onOpenChange,
+  commands,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  commands: Command[];
 }) {
   return (
-    <Command.Dialog
+    <Cmdk.Dialog
       open={open}
       onOpenChange={onOpenChange}
       label="Command palette"
       className="palette"
     >
-      <Command.Input placeholder="Type a command…" autoFocus />
-      <Command.List>
-        <Command.Empty>No results.</Command.Empty>
-        {COMMANDS.map((cmd) => (
-          <Command.Item key={cmd.id} value={cmd.label} onSelect={() => onOpenChange(false)}>
-            {cmd.label}
-          </Command.Item>
+      <Cmdk.Input placeholder="Type a command or project name…" autoFocus />
+      <Cmdk.List>
+        <Cmdk.Empty>No results.</Cmdk.Empty>
+        {commands.map((cmd) => (
+          <Cmdk.Item
+            key={cmd.id}
+            value={`${cmd.label} ${cmd.detail ?? ''}`}
+            onSelect={() => {
+              onOpenChange(false);
+              cmd.run();
+            }}
+          >
+            <span>{cmd.label}</span>
+            {cmd.detail && <span className="cmd-detail">{cmd.detail}</span>}
+          </Cmdk.Item>
         ))}
-      </Command.List>
-    </Command.Dialog>
+      </Cmdk.List>
+    </Cmdk.Dialog>
   );
 }

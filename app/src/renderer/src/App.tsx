@@ -1,22 +1,34 @@
-import { useEffect, useState } from 'react';
-import { Palette } from './Palette';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { SnapshotDto } from '../../shared/ipc';
+import { FleetView } from './views/FleetView';
+import { ScopeView } from './views/ScopeView';
+import { Palette, type Command } from './Palette';
 
-interface Versions {
-  app: string;
-  core: string;
-  electron: string;
-}
+export type Route = { kind: 'fleet' } | { kind: 'project'; root: string } | { kind: 'global' };
 
 export function App() {
-  const [versions, setVersions] = useState<Versions | null>(null);
+  const [snapshot, setSnapshot] = useState<SnapshotDto | null>(null);
+  const [route, setRoute] = useState<Route>({ kind: 'fleet' });
+  const [busy, setBusy] = useState<string | null>('loading…');
+  const [notice, setNotice] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const bridgeOk = 'skillissue2' in window;
 
+  const load = useCallback(async (op: 'get' | 'refresh') => {
+    setBusy(op === 'get' ? 'loading…' : 'refreshing…');
+    try {
+      const snap =
+        op === 'get' ? await window.skillissue2.getState() : await window.skillissue2.refresh();
+      setSnapshot(snap);
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!bridgeOk) return;
-    void window.skillissue2.ping().then(setVersions);
-  }, [bridgeOk]);
+    if (bridgeOk) void load('get');
+  }, [bridgeOk, load]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -29,24 +41,91 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const addProject = useCallback(async () => {
+    const result = await window.skillissue2.addProject();
+    if (result.ok) {
+      setSnapshot(result.snapshot);
+      setNotice(null);
+    } else if (result.reason !== 'cancelled') {
+      setNotice(result.reason);
+    }
+  }, []);
+
+  const commands = useMemo<Command[]>(() => {
+    const nav: Command[] = [
+      { id: 'nav:fleet', label: 'Go to Fleet dashboard', run: () => setRoute({ kind: 'fleet' }) },
+      { id: 'nav:global', label: 'Go to Global scope', run: () => setRoute({ kind: 'global' }) },
+      ...(snapshot?.projects ?? []).map((p) => ({
+        id: `nav:project:${p.root}`,
+        label: `Go to project: ${p.name}`,
+        detail: p.root,
+        run: () => setRoute({ kind: 'project', root: p.root }),
+      })),
+    ];
+    const actions: Command[] = [
+      { id: 'act:refresh', label: 'Refresh / run doctor', run: () => void load('refresh') },
+      { id: 'act:add-project', label: 'Register a project…', run: () => void addProject() },
+    ];
+    return [...actions, ...nav];
+  }, [snapshot, load, addProject]);
+
+  if (!bridgeOk) {
+    return (
+      <main className="shell">
+        <p role="alert">preload bridge missing — window.skillissue2 is undefined</p>
+      </main>
+    );
+  }
+
   return (
-    <main className="shell">
-      <h1>skillissue2</h1>
-      <p className="hint">
-        Press <kbd>{navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'}K</kbd> for the command
-        palette
-      </p>
-      {versions && (
-        <p className="versions">
-          app {versions.app} · core {versions.core} · electron {versions.electron}
-        </p>
+    <div className="app">
+      <header className="topbar">
+        <button className="linklike" onClick={() => setRoute({ kind: 'fleet' })}>
+          skillissue2
+        </button>
+        <span className="topbar-status">{busy ?? ''}</span>
+        <span className="topbar-hint">
+          <kbd>{navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'}K</kbd>
+        </span>
+      </header>
+
+      {notice && (
+        <div className="notice" role="alert">
+          {notice}
+          <button className="linklike" onClick={() => setNotice(null)}>
+            dismiss
+          </button>
+        </div>
       )}
-      {!bridgeOk && (
-        <p className="versions" role="alert">
-          preload bridge missing — window.skillissue2 is undefined (check preload build format)
-        </p>
+
+      {snapshot === null ? (
+        <main className="shell">
+          <p className="hint">{busy ?? 'loading…'}</p>
+        </main>
+      ) : route.kind === 'fleet' ? (
+        <FleetView
+          snapshot={snapshot}
+          onOpenProject={(root) => setRoute({ kind: 'project', root })}
+          onOpenGlobal={() => setRoute({ kind: 'global' })}
+          onAddProject={() => void addProject()}
+          onRefresh={() => void load('refresh')}
+        />
+      ) : (
+        <ScopeView
+          snapshot={snapshot}
+          scope={route}
+          onBack={() => setRoute({ kind: 'fleet' })}
+          onRemoveProject={async (root) => {
+            const snap = await window.skillissue2.removeProject(root);
+            if (snap) {
+              setSnapshot(snap);
+              setRoute({ kind: 'fleet' });
+            }
+          }}
+        />
       )}
-      <Palette open={paletteOpen} onOpenChange={setPaletteOpen} />
-    </main>
+
+      <Palette open={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
+    </div>
   );
 }

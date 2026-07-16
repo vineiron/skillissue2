@@ -1,29 +1,53 @@
 // Electron main process — hardened baseline per D21 and the Electron security
 // checklist: sandboxed, context-isolated renderer; no raw Node in web content;
-// navigation and window.open denied; IPC surface is an explicit allowlist.
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+// navigation and window.open denied; IPC surface is an explicit allowlist
+// with argument validation in every handler.
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 import { CORE_VERSION } from '@skillissue2/core';
+import { StateService } from './state.js';
+import type { AddProjectResult } from '../shared/ipc.js';
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL'];
 
-// Single source of truth for handled IPC channels (preload mirrors this list).
-const IPC = {
-  ping: 'app:ping',
-} as const;
+const state = new StateService(join(app.getPath('userData'), 'sidecar'));
 
 function registerIpc(): void {
-  ipcMain.handle(IPC.ping, () => ({
+  ipcMain.handle('app:ping', () => ({
     app: app.getVersion(),
     core: CORE_VERSION,
     electron: process.versions.electron,
   }));
+
+  ipcMain.handle('state:get', async () => state.getCached() ?? (await state.refresh()));
+
+  ipcMain.handle('state:refresh', () => state.refresh());
+
+  ipcMain.handle('projects:add', async (event): Promise<AddProjectResult> => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return { ok: false, reason: 'no window' };
+    const picked = await dialog.showOpenDialog(win, {
+      title: 'Register a project folder',
+      properties: ['openDirectory'],
+    });
+    const dir = picked.filePaths[0];
+    if (picked.canceled || !dir) return { ok: false, reason: 'cancelled' };
+    const error = await state.addProject(dir);
+    if (error) return { ok: false, reason: error };
+    return { ok: true, snapshot: await state.refresh() };
+  });
+
+  ipcMain.handle('projects:remove', async (_event, root: unknown) => {
+    if (typeof root !== 'string' || !state.isRegistered(root)) return null;
+    await state.removeProject(root);
+    return state.refresh();
+  });
 }
 
 function createWindow(): void {
   const win = new BrowserWindow({
-    width: 1080,
-    height: 720,
+    width: 1120,
+    height: 760,
     show: false,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -35,7 +59,6 @@ function createWindow(): void {
 
   win.once('ready-to-show', () => win.show());
 
-  // Never navigate away or open child windows from renderer content.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url);
     return { action: 'deny' };
@@ -63,7 +86,8 @@ if (!gotLock) {
     }
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
+    await state.init();
     registerIpc();
     createWindow();
     app.on('activate', () => {

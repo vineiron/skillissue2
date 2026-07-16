@@ -15,3 +15,4 @@ export * from './spawn.js';
 export * from './mutator.js';
 export * from './staleness.js';
 export * from './planner.js';
+export * from './orchestrate.js';
