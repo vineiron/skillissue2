@@ -63,6 +63,31 @@ function registerIpc(): void {
 
   ipcMain.handle('env:get', () => probeEnvironment());
 
+  // Release prompt (D16, unsigned-era fallback for auto-update): resolve the
+  // latest tag via the releases/latest redirect — no API, no rate limit.
+  ipcMain.handle('app:update-check', async () => {
+    if (isDev) return null;
+    try {
+      const res = await fetch('https://github.com/vineiron/skillissue2/releases/latest', {
+        redirect: 'manual',
+      });
+      const m = (res.headers.get('location') ?? '').match(/\/tag\/v?([\d.]+)$/);
+      if (!m) return null;
+      const latest = m[1]!;
+      const current = app.getVersion();
+      const newer =
+        latest
+          .split('.')
+          .map(Number)
+          .reduce((acc, x, i) => acc || Math.sign(x - (Number(current.split('.')[i]) || 0)), 0) > 0;
+      return newer
+        ? { latest, current, url: 'https://github.com/vineiron/skillissue2/releases/latest' }
+        : null;
+    } catch {
+      return null;
+    }
+  });
+
   ipcMain.handle('skills:add', async (_event, req: unknown) => {
     const r = req as AddSkillRequest;
     if (

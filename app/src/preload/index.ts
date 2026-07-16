@@ -29,6 +29,8 @@ const api = {
   removeProject: (root: string): Promise<SnapshotDto | null> =>
     ipcRenderer.invoke('projects:remove', root),
   getEnv: (): Promise<EnvReport> => ipcRenderer.invoke('env:get'),
+  updateCheck: (): Promise<{ latest: string; current: string; url: string } | null> =>
+    ipcRenderer.invoke('app:update-check'),
   addSkill: (req: AddSkillRequest): Promise<MutationResponse | null> =>
     ipcRenderer.invoke('skills:add', req),
   removeSkill: (req: RemoveSkillRequest): Promise<MutationResponse | null> =>

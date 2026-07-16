@@ -46,7 +46,7 @@ Preset CRUD; apply flow with per-project, per-agent preview and merge/sync toggl
 
 **Exit:** preset applied to 3+ projects in one flow with correct previews and honest per-item results.
 
-## Phase 5 — v0.1 release · S
+## Phase 5 — v0.1 release · S · 🔶 prepped 2026-07-16 (workflow + version + README + update prompt done; remaining: screenshots, push, tag v0.1.0)
 
 Unsigned (ad-hoc-signed on macOS) builds for macOS arm64+x64 and Windows x64 via the Phase-0 pipeline; GitHub Release with auto-generated notes; update-prompt verified against a real prior release; README with screenshots; announce.
 

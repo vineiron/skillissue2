@@ -1,6 +1,6 @@
 {
   "name": "@skillissue2/app",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "skillissue2 \u2014 manage AI agent skills across all your projects",
   "type": "module",

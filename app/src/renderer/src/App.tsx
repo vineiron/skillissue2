@@ -13,6 +13,7 @@ export function App() {
   const [route, setRoute] = useState<Route>({ kind: 'fleet' });
   const [busy, setBusy] = useState<string | null>('loading…');
   const [notice, setNotice] = useState<string | null>(null);
+  const [update, setUpdate] = useState<{ latest: string; url: string } | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const bridgeOk = 'skillissue2' in window;
@@ -31,6 +32,11 @@ export function App() {
   useEffect(() => {
     if (bridgeOk) void load('get');
   }, [bridgeOk, load]);
+
+  useEffect(() => {
+    if (!bridgeOk) return;
+    void window.skillissue2.updateCheck().then((u) => u && setUpdate(u));
+  }, [bridgeOk]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -91,6 +97,18 @@ export function App() {
           <kbd>{navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'}K</kbd>
         </span>
       </header>
+
+      {update && (
+        <div className="notice">
+          v{update.latest} is available —{' '}
+          <a href={update.url} target="_blank" rel="noreferrer">
+            download from GitHub Releases
+          </a>
+          <button className="linklike" onClick={() => setUpdate(null)}>
+            dismiss
+          </button>
+        </div>
+      )}
 
       {notice && (
         <div className="notice" role="alert">
