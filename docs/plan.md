@@ -34,13 +34,13 @@ Build order follows the dependency chain, all in `core/` with fixtures (real ski
 
 **Exit:** headless integration test — scan a fixture fleet → doctor findings match expected snapshot; mutator round-trip (add → verify → remove) against a temp project using the real CLI.
 
-## Phase 3 — UI shell · L
+## Phase 3 — UI shell · L · ✅ feature-complete 2026-07-16 (exit: macOS dogfood in progress; Windows interactive test pending)
 
 Fleet dashboard (attention rollup, unknown ≠ clean) → project detail → global scope view → skill detail (three-way status, provenance, diff) → doctor views → ⌘K palette (cmdk) wired to the command registry → project registration (dir picker, WSL/UNC decline message, repo-root hint).
 
 **Exit:** all six §4 flows work end-to-end on macOS + Windows against a real multi-project setup (dogfood: the maintainer's own machine).
 
-## Phase 4 — Presets + polish · M
+## Phase 4 — Presets + polish · M · ✅ feature-complete 2026-07-16 (incl. bulk multi-project apply; onboarding/app-icon polish pending)
 
 Preset CRUD; apply flow with per-project, per-agent preview and merge/sync toggle; per-item reports; onboarding (Node probe, GitHub-token nudge for fleet-scale staleness); empty states and error surfaces; app icon/name pass (needs O9).
 
