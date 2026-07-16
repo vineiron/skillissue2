@@ -90,7 +90,7 @@ Doctor results roll up per project → fleet dashboard badges, with **unknown co
 
 ### 3.3 Mutator (the only component that changes skill state)
 
-Wraps `npx skills` as a subprocess (D9): `add`/`remove`/`update` with `-y` + explicit `--agent`/`--skill`/`-g` flags, cwd set to the target project for project scope. **Never invokes `check`** (destructive alias of `update`). After every mutation: rescan affected scope, verify expected outcome (e.g. `skills list --json`), and record fresh baselines (canonical + placements).
+Wraps the `skills` CLI as a subprocess (D9): `add`/`remove`/`update` with `-y` + explicit `--agent`/`--skill`/`-g` flags, cwd set to the target project for project scope. **Invocation mechanism (verified, [.plans/02-spike-spawn-stream.md](../.plans/02-spike-spawn-stream.md)):** one-time `npm install --prefix <appdata> skills@<pin>`, then spawn `node <prefix>/.../bin/cli.mjs` directly — no shell on any OS, argv-array safe for arbitrary skill sources, ~10× faster per call than `npx`, version-pinned by construction (`npx` as fallback only). **Never invokes `check`** (destructive alias of `update`). After every mutation: rescan affected scope, **verify the expected outcome on disk — exit codes lie** (verified: `remove -a <agent>` can report success while deleting nothing, and `remove --all` leaves stale lock entries), and record fresh baselines (canonical + placements).
 
 Runtime prerequisites: Node ≥18 on PATH, probed via login shell at startup; missing ⇒ guided setup screen. Bundling a runtime is out of scope for v1.
 
@@ -154,4 +154,4 @@ Tracked here so "verify later" is a commitment, not a vibe:
 5. **WSL fast-follow design**: `wsl.exe -e` mutation path + in-distro Node probe + path mapping.
 6. **Lockfile drift watch**: the `skills` CLI ships weekly; pin the wrapped CLI version and add a canary test that fails loudly when lockfile schema/flag behavior changes.
 7. **Ad-hoc codesign step (macOS/Apple Silicon)**: the release pipeline must `codesign --sign -` (free, no Apple ID) from the very first build, or arm64 users get "app is damaged" instead of the normal Gatekeeper flow — a shipped competitor hit exactly this.
-8. **Windows `npx` spawn shape**: prove out spawning `npx skills` on real Windows (Node's CVE-2024-27980 `.cmd` mitigation; `shell:true`/cross-spawn on Electron, `cmd /C` + PATHEXT handling if ever on Tauri) before building the Mutator on top.
+8. ~~**Windows `npx` spawn shape**~~ — **DONE 2026-07-16** ([.plans/02-spike-spawn-stream.md](../.plans/02-spike-spawn-stream.md), CI-validated on windows-latest): chosen mechanism is a pinned npm-prefix install + direct `node cli.mjs` spawn, no shell on any OS; harness handles line assembly, partial-line flush, and tree-kill watchdogs.
