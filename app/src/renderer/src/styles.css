@@ -453,3 +453,18 @@ kbd {
   font-family: ui-monospace, monospace;
   color: var(--muted);
 }
+
+.dialog-wide {
+  width: min(760px, 94vw);
+  max-height: 80vh;
+}
+.diff-block {
+  max-height: 320px;
+  overflow: auto;
+}
+.diff-plus {
+  color: #3a9d5d;
+}
+.diff-minus {
+  color: var(--error);
+}

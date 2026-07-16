@@ -139,3 +139,17 @@ export interface ApplyPresetResponse {
   results: Array<{ projectRoot: string; plan: PresetPlanDto; items: ApplyItemDto[] }>;
   snapshot: SnapshotDto;
 }
+
+export interface FileDiffDto {
+  path: string;
+  status: 'only-upstream' | 'only-local' | 'modified' | 'unchanged' | 'skipped';
+  lines?: string[];
+  note?: string;
+}
+
+export interface SkillDiffDto {
+  skill: string;
+  source: string;
+  files: FileDiffDto[];
+  unavailable?: string;
+}

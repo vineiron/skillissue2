@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
   collectSnapshot,
+  diffSkillAgainstUpstream,
   loadPresets,
   removeProjectLockEntries,
   scanProject,
@@ -117,6 +118,37 @@ export class StateService {
 
   isRegistered(root: string): boolean {
     return this.registry.projects.some((p) => p.path === root);
+  }
+
+  /** Diff a GitHub-sourced skill against upstream (read-only, §4.3). */
+  async diffSkill(scopeRoot: string, skillId: string) {
+    if (!this.lastCore) await this.refresh();
+    const skills =
+      scopeRoot === 'global'
+        ? (this.lastCore?.global.skills ?? [])
+        : (this.lastCore?.projects.find((p) => p.root === scopeRoot)?.skills ?? []);
+    const skill = skills.find((s) => (s.alias ?? s.name) === skillId);
+    const entry = skill?.provenance?.entry;
+    if (
+      !skill ||
+      !entry ||
+      entry['sourceType'] !== 'github' ||
+      typeof entry['source'] !== 'string' ||
+      typeof entry['skillPath'] !== 'string'
+    ) {
+      return null;
+    }
+    const token = process.env['GITHUB_TOKEN'] ?? process.env['GH_TOKEN'];
+    const diff = await diffSkillAgainstUpstream(
+      skill.canonicalPath,
+      {
+        repo: entry['source'],
+        ...(typeof entry['ref'] === 'string' && entry['ref'] ? { ref: entry['ref'] } : {}),
+        skillPath: entry['skillPath'],
+      },
+      token ? { token } : {},
+    );
+    return { skill: skillId, source: entry['source'], ...diff };
   }
 
   /** Re-verify orphans on disk, then clean exactly those lock entries. */

@@ -3,6 +3,7 @@ import type { FindingDto, MutationReportDto, SkillDto, SnapshotDto } from '../..
 import type { Route } from '../App';
 import { AddSkillDialog } from './AddSkillDialog';
 import { Badges } from './FleetView';
+import { DiffDialog } from './DiffDialog';
 import { MutationResult } from './MutationResult';
 
 export function ScopeView({
@@ -21,6 +22,7 @@ export function ScopeView({
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<MutationReportDto | null>(null);
+  const [diffing, setDiffing] = useState<string | null>(null);
 
   const project =
     scope.kind === 'project' ? snapshot.projects.find((p) => p.root === scope.root) : undefined;
@@ -202,6 +204,11 @@ export function ScopeView({
                 >
                   reveal
                 </button>
+                {skill.sourceType === 'github' && (
+                  <button className="linklike small" onClick={() => setDiffing(skill.id)}>
+                    diff vs upstream
+                  </button>
+                )}
                 {project && !skill.alias && (
                   <>
                     <button
@@ -269,6 +276,14 @@ export function ScopeView({
       )}
 
       {report && <MutationResult report={report} onClose={() => setReport(null)} />}
+
+      {diffing && (
+        <DiffDialog
+          scopeRoot={project ? project.root : 'global'}
+          skillId={diffing}
+          onClose={() => setDiffing(null)}
+        />
+      )}
     </main>
   );
 }

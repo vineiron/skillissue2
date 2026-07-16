@@ -19,6 +19,11 @@ import type {
 
 const isDev = !!process.env['ELECTRON_RENDERER_URL'];
 
+// E2E harness (and power users) can relocate all app state.
+if (process.env['SKILLISSUE2_USER_DATA']) {
+  app.setPath('userData', process.env['SKILLISSUE2_USER_DATA']);
+}
+
 const state = new StateService(join(app.getPath('userData'), 'sidecar'));
 const mutations = new MutationService(app.getPath('userData'));
 
@@ -219,6 +224,19 @@ function registerIpc(): void {
       results.push({ projectRoot, plan, items });
     }
     return { results, snapshot: await state.refresh() };
+  });
+
+  ipcMain.handle('skills:diff', async (_event, req: unknown) => {
+    const r = req as { scopeRoot: string; skillId: string };
+    if (
+      !r ||
+      typeof r.scopeRoot !== 'string' ||
+      typeof r.skillId !== 'string' ||
+      (r.scopeRoot !== 'global' && !state.isRegistered(r.scopeRoot))
+    ) {
+      return null;
+    }
+    return state.diffSkill(r.scopeRoot, r.skillId);
   });
 
   ipcMain.handle('locks:clean', async (_event, root: unknown) => {

@@ -10,6 +10,7 @@ import type {
   PresetDto,
   ProjectPlanDto,
   RemoveSkillRequest,
+  SkillDiffDto,
   SnapshotDto,
   UpdateSkillsRequest,
   VersionInfo,
@@ -35,6 +36,8 @@ const api = {
   updateSkills: (req: UpdateSkillsRequest): Promise<MutationResponse | null> =>
     ipcRenderer.invoke('skills:update', req),
   reveal: (path: string): Promise<void> => ipcRenderer.invoke('skills:reveal', path),
+  diffSkill: (req: { scopeRoot: string; skillId: string }): Promise<SkillDiffDto | null> =>
+    ipcRenderer.invoke('skills:diff', req),
   cleanLockOrphans: (root: string): Promise<{ removed: string[]; snapshot: SnapshotDto } | null> =>
     ipcRenderer.invoke('locks:clean', root),
   listPresets: (): Promise<PresetDto[]> => ipcRenderer.invoke('presets:list'),

@@ -21,6 +21,26 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
 
+  # Interactive smoke: Playwright drives the BUILT Electron app (real main,
+  # preload, renderer) through the core flows on both v1 OSes — the automated
+  # answer to "has anyone actually clicked this on Windows?".
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @skillissue2/app test:e2e
+
   # Release smoke (t3code lesson #4): exercise the packaging pipeline on every
   # push so release breakage is caught before a tag, on both v1 OSes.
   release-smoke:

@@ -2,15 +2,16 @@
   "name": "@skillissue2/app",
   "version": "0.0.1",
   "private": true,
-  "description": "skillissue2 — manage AI agent skills across all your projects",
+  "description": "skillissue2 \u2014 manage AI agent skills across all your projects",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
-    "test": "vitest run --passWithNoTests",
-    "package": "electron-vite build && electron-builder --publish never"
+    "test": "vitest run --passWithNoTests --exclude \"e2e/**\"",
+    "package": "electron-vite build && electron-builder --publish never",
+    "test:e2e": "electron-vite build && playwright test"
   },
   "dependencies": {
     "@skillissue2/core": "workspace:*",
@@ -19,6 +20,7 @@
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@types/node": "catalog:",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
