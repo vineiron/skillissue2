@@ -178,3 +178,39 @@ describe('checkUpstream', () => {
     expect(r.statuses['k']).toEqual({ status: 'current' });
   });
 });
+
+describe('rate-limit cooldown', () => {
+  it('records the reset time and skips API calls until then', async () => {
+    const skill = mkSkill({
+      lock: 'global',
+      entry: {
+        sourceType: 'github',
+        source: 'o/r',
+        skillPath: 'skills/a/SKILL.md',
+        skillFolderHash: 'sha-1',
+      },
+      token: 'sha-1',
+    });
+    const cache = emptyStalenessCache();
+    const resetEpoch = Math.floor(Date.now() / 1000) + 1800;
+    const limited = (async () =>
+      new Response('limited', {
+        status: 403,
+        headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(resetEpoch) },
+      })) as unknown as typeof fetch;
+    const r1 = await checkUpstream([{ key: 'k', skill }], { cache, fetchImpl: limited });
+    expect(r1.statuses['k']!.status).toBe('unchecked-this-pass');
+    expect(cache.apiCooldownUntil).toBe(new Date(resetEpoch * 1000).toISOString());
+
+    // Second pass during cooldown must not call fetch at all.
+    let called = 0;
+    const spy = (async () => {
+      called++;
+      return new Response('x', { status: 500 });
+    }) as unknown as typeof fetch;
+    const r2 = await checkUpstream([{ key: 'k', skill }], { cache, fetchImpl: spy });
+    expect(called).toBe(0);
+    expect(r2.statuses['k']!.status).toBe('unchecked-this-pass');
+    expect((r2.statuses['k'] as { detail?: string }).detail).toMatch(/resume after/);
+  });
+});

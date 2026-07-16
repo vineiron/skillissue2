@@ -132,9 +132,14 @@ async function fetchUpstreamFiles(
     }
     if (res.status === 404) continue;
     if (res.status === 403 || res.status === 429) {
+      const resetEpoch = Number(res.headers.get('x-ratelimit-reset'));
+      const when =
+        Number.isFinite(resetEpoch) && resetEpoch > 0
+          ? `resets ${new Date(resetEpoch * 1000).toLocaleTimeString()}`
+          : 'try again later';
       return {
         files: {},
-        unavailable: 'GitHub API rate limit — try again later or set GITHUB_TOKEN',
+        unavailable: `GitHub API rate limit — ${when}, or set GITHUB_TOKEN (5,000 req/h, no scopes needed)`,
       };
     }
     if (!res.ok) return { files: {}, unavailable: `GitHub API error HTTP ${res.status}` };

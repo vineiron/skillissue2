@@ -15,6 +15,8 @@ import type { ScannedSkill } from './scanner.js';
 
 export interface StalenessCache {
   version: 1;
+  /** ISO timestamp: skip all GitHub API calls until then (rate-limit cooldown). */
+  apiCooldownUntil?: string;
   /** "<owner>/<repo>@<ref>" → last tree fetch. */
   repos: Record<
     string,
@@ -63,6 +65,10 @@ export async function checkUpstream(
   const statuses: Record<string, UpstreamStatus> = {};
   let cacheChanged = false;
 
+  // Rate-limit cooldown: don't burn requests we know will be refused.
+  const cooldown = opts.cache.apiCooldownUntil ? new Date(opts.cache.apiCooldownUntil) : null;
+  const coolingDown = cooldown !== null && now() < cooldown;
+
   // Group checkable GitHub items by repo@ref; everything else gets no status
   // (the doctor emits staleness-unknown for those by default).
   const targets = new Map<string, RepoTarget>();
@@ -85,6 +91,15 @@ export async function checkUpstream(
   }
 
   for (const [id, target] of targets) {
+    if (coolingDown) {
+      for (const item of target.items) {
+        statuses[item.key] = {
+          status: 'unchecked-this-pass',
+          detail: `GitHub API rate limited — checks resume after ${cooldown.toLocaleTimeString()} (or set GITHUB_TOKEN for 5,000 req/h)`,
+        };
+      }
+      continue;
+    }
     const fetched = await fetchRepoTree(id, target, opts.cache, fetchImpl, opts.token, now);
     cacheChanged ||= fetched.cacheChanged;
 
@@ -181,13 +196,22 @@ async function fetchRepoTree(
     }
     if (res.status === 403 || res.status === 429) {
       const remaining = res.headers.get('x-ratelimit-remaining');
+      const resetEpoch = Number(res.headers.get('x-ratelimit-reset'));
+      let resetNote = 'reset time unknown';
+      let cacheChanged = false;
+      if (remaining === '0' && Number.isFinite(resetEpoch) && resetEpoch > 0) {
+        const reset = new Date(resetEpoch * 1000);
+        cache.apiCooldownUntil = reset.toISOString();
+        cacheChanged = true;
+        resetNote = `resets ${reset.toLocaleTimeString()}`;
+      }
       return {
         kind: 'unavailable',
         detail:
           remaining === '0'
-            ? 'GitHub API rate limit exhausted (unauthenticated is 60/h, shared per IP) — will retry after reset'
+            ? `GitHub API rate limit exhausted (unauthenticated is 60/h, shared per IP) — ${resetNote}; set GITHUB_TOKEN for 5,000 req/h`
             : `GitHub API refused the request (HTTP ${res.status})`,
-        cacheChanged: false,
+        cacheChanged,
       };
     }
     if (res.status === 404) continue; // try next ref candidate
