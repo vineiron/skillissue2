@@ -55,7 +55,8 @@ export function AddSkillDialog({
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <h2>Add skill</h2>
         <label>
-          Source (owner/repo, GitHub/GitLab URL, or local path)
+          Source (required) — owner/repo, GitHub/GitLab URL, local path, or paste a skills.sh
+          command/link
           <input
             autoFocus
             value={source}
@@ -65,7 +66,8 @@ export function AddSkillDialog({
         </label>
         {parseNote && <p className="hint-inline">✓ {parseNote}</p>}
         <label>
-          Skill names (comma-separated; empty = all skills in the source)
+          Skill names (optional filter) — comma-separated; leave empty to install ALL skills found
+          in the source
           <input
             value={skills}
             onChange={(e) => setSkills(e.target.value)}
