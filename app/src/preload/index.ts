@@ -4,8 +4,11 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type {
   AddProjectResult,
   AddSkillRequest,
+  ApplyPresetResponse,
   EnvReport,
   MutationReportDto,
+  PresetDto,
+  PresetPlanDto,
   RemoveSkillRequest,
   SnapshotDto,
   UpdateSkillsRequest,
@@ -32,6 +35,21 @@ const api = {
   updateSkills: (req: UpdateSkillsRequest): Promise<MutationResponse | null> =>
     ipcRenderer.invoke('skills:update', req),
   reveal: (path: string): Promise<void> => ipcRenderer.invoke('skills:reveal', path),
+  listPresets: (): Promise<PresetDto[]> => ipcRenderer.invoke('presets:list'),
+  savePreset: (preset: PresetDto): Promise<PresetDto[] | null> =>
+    ipcRenderer.invoke('presets:save', preset),
+  deletePreset: (name: string): Promise<PresetDto[] | null> =>
+    ipcRenderer.invoke('presets:delete', name),
+  planPreset: (req: {
+    preset: string;
+    projectRoot: string;
+    mode: 'merge' | 'sync';
+  }): Promise<PresetPlanDto | null> => ipcRenderer.invoke('presets:plan', req),
+  applyPreset: (req: {
+    preset: string;
+    projectRoot: string;
+    mode: 'merge' | 'sync';
+  }): Promise<ApplyPresetResponse | null> => ipcRenderer.invoke('presets:apply', req),
 };
 
 export type Skillissue2Api = typeof api;

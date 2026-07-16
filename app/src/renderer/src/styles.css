@@ -415,3 +415,34 @@ kbd {
   padding: 10px;
   border-radius: 6px;
 }
+
+.plan-preview {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.plan-preview h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+.plan-line {
+  margin: 2px 0;
+  font-size: 0.85rem;
+}
+.plan-add {
+  color: #3a9d5d;
+}
+.plan-remove {
+  color: var(--error);
+}
+.plan-warn {
+  color: var(--warning);
+}
+.dialog select {
+  font: inherit;
+  color: inherit;
+  background: Canvas;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+}

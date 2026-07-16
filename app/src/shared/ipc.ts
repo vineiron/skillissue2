@@ -96,3 +96,40 @@ export interface UpdateSkillsRequest {
   projectRoot: string;
   skills: string[];
 }
+
+export interface PresetItemDto {
+  source: string;
+  skill: string;
+  agents: string[];
+  ref?: string;
+}
+
+export interface PresetDto {
+  name: string;
+  description?: string;
+  items: PresetItemDto[];
+}
+
+export interface PresetPlanDto {
+  preset: string;
+  mode: 'merge' | 'sync';
+  projectRoot: string;
+  managedAgents: string[];
+  adds: Array<{ skill: string; source: string; agents: string[] }>;
+  removals: Array<{ skill: string; agent: string; placementPath: string }>;
+  untouched: Array<{ skill: string; reason: string }>;
+  warnings: string[];
+}
+
+export interface ApplyItemDto {
+  label: string;
+  ok: boolean;
+  verified: boolean;
+  notes: string[];
+}
+
+export interface ApplyPresetResponse {
+  plan: PresetPlanDto;
+  items: ApplyItemDto[];
+  snapshot: SnapshotDto;
+}

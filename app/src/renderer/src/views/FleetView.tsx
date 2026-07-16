@@ -6,12 +6,14 @@ export function FleetView({
   snapshot,
   onOpenProject,
   onOpenGlobal,
+  onOpenPresets,
   onAddProject,
   onRefresh,
 }: {
   snapshot: SnapshotDto;
   onOpenProject: (root: string) => void;
   onOpenGlobal: () => void;
+  onOpenPresets: () => void;
   onAddProject: () => void;
   onRefresh: () => void;
 }) {
@@ -34,6 +36,7 @@ export function FleetView({
         </div>
         <div className="actions">
           <button onClick={onAddProject}>Register project…</button>
+          <button onClick={onOpenPresets}>Presets</button>
           <button onClick={onRefresh}>Refresh</button>
         </div>
       </div>

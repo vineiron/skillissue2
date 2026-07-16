@@ -11,6 +11,8 @@ import { StateService } from './state.js';
 import type {
   AddProjectResult,
   AddSkillRequest,
+  ApplyItemDto,
+  PresetDto,
   RemoveSkillRequest,
   UpdateSkillsRequest,
 } from '../shared/ipc.js';
@@ -114,6 +116,102 @@ function registerIpc(): void {
     }
     const report = await mutations.update({ projectDir: r.projectRoot, skills: r.skills });
     return { report, snapshot: await state.refresh() };
+  });
+
+  const isValidPreset = (p: unknown): p is PresetDto => {
+    const x = p as PresetDto;
+    return (
+      !!x &&
+      typeof x.name === 'string' &&
+      x.name.trim().length > 0 &&
+      Array.isArray(x.items) &&
+      x.items.every(
+        (i) =>
+          typeof i.source === 'string' &&
+          i.source.length > 0 &&
+          !/\s/.test(i.source) &&
+          typeof i.skill === 'string' &&
+          i.skill.length > 0 &&
+          isStringArray(i.agents) &&
+          i.agents.length > 0,
+      )
+    );
+  };
+
+  ipcMain.handle('presets:list', () => state.listPresets());
+
+  ipcMain.handle('presets:save', async (_event, preset: unknown) => {
+    if (!isValidPreset(preset)) return null;
+    await state.upsertPreset(preset);
+    return state.listPresets();
+  });
+
+  ipcMain.handle('presets:delete', async (_event, name: unknown) => {
+    if (typeof name !== 'string') return null;
+    await state.deletePreset(name);
+    return state.listPresets();
+  });
+
+  ipcMain.handle('presets:plan', async (_event, req: unknown) => {
+    const r = req as { preset: string; projectRoot: string; mode: 'merge' | 'sync' };
+    if (
+      !r ||
+      typeof r.preset !== 'string' ||
+      typeof r.projectRoot !== 'string' ||
+      !state.isRegistered(r.projectRoot) ||
+      (r.mode !== 'merge' && r.mode !== 'sync')
+    ) {
+      return null;
+    }
+    return state.planPreset(r.preset, r.projectRoot, r.mode);
+  });
+
+  ipcMain.handle('presets:apply', async (_event, req: unknown) => {
+    const r = req as { preset: string; projectRoot: string; mode: 'merge' | 'sync' };
+    if (
+      !r ||
+      typeof r.preset !== 'string' ||
+      typeof r.projectRoot !== 'string' ||
+      !state.isRegistered(r.projectRoot) ||
+      (r.mode !== 'merge' && r.mode !== 'sync')
+    ) {
+      return null;
+    }
+    // Recompute the plan server-side at confirm time — never trust an echoed
+    // plan payload, never act on a stale preview.
+    const plan = await state.planPreset(r.preset, r.projectRoot, r.mode);
+    if (!plan) return null;
+
+    const items: ApplyItemDto[] = [];
+    for (const add of plan.adds) {
+      const report = await mutations.add({
+        projectDir: r.projectRoot,
+        source: add.source,
+        skills: [add.skill],
+        agents: add.agents,
+      });
+      items.push({
+        label: `add ${add.skill} (${add.agents.join(', ')})`,
+        ok: report.ok,
+        verified: report.verified,
+        notes: report.notes,
+      });
+    }
+    for (const rem of plan.removals) {
+      const report = await mutations.remove({
+        projectDir: r.projectRoot,
+        skills: [rem.skill],
+        agents: [rem.agent],
+        expectGonePaths: [rem.placementPath],
+      });
+      items.push({
+        label: `remove ${rem.skill} placement (${rem.agent})`,
+        ok: report.ok,
+        verified: report.verified,
+        notes: report.notes,
+      });
+    }
+    return { plan, items, snapshot: await state.refresh() };
   });
 
   ipcMain.handle('skills:reveal', (_event, path: unknown) => {

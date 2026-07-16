@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SnapshotDto } from '../../shared/ipc';
 import { FleetView } from './views/FleetView';
+import { PresetsView } from './views/PresetsView';
 import { ScopeView } from './views/ScopeView';
 import { Palette, type Command } from './Palette';
 
-export type Route = { kind: 'fleet' } | { kind: 'project'; root: string } | { kind: 'global' };
+export type Route =
+  { kind: 'fleet' } | { kind: 'project'; root: string } | { kind: 'global' } | { kind: 'presets' };
 
 export function App() {
   const [snapshot, setSnapshot] = useState<SnapshotDto | null>(null);
@@ -55,6 +57,7 @@ export function App() {
     const nav: Command[] = [
       { id: 'nav:fleet', label: 'Go to Fleet dashboard', run: () => setRoute({ kind: 'fleet' }) },
       { id: 'nav:global', label: 'Go to Global scope', run: () => setRoute({ kind: 'global' }) },
+      { id: 'nav:presets', label: 'Go to Presets', run: () => setRoute({ kind: 'presets' }) },
       ...(snapshot?.projects ?? []).map((p) => ({
         id: `nav:project:${p.root}`,
         label: `Go to project: ${p.name}`,
@@ -107,8 +110,15 @@ export function App() {
           snapshot={snapshot}
           onOpenProject={(root) => setRoute({ kind: 'project', root })}
           onOpenGlobal={() => setRoute({ kind: 'global' })}
+          onOpenPresets={() => setRoute({ kind: 'presets' })}
           onAddProject={() => void addProject()}
           onRefresh={() => void load('refresh')}
+        />
+      ) : route.kind === 'presets' ? (
+        <PresetsView
+          snapshot={snapshot}
+          onBack={() => setRoute({ kind: 'fleet' })}
+          onSnapshot={setSnapshot}
         />
       ) : (
         <ScopeView

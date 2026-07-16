@@ -5,10 +5,15 @@ import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import {
   collectSnapshot,
+  loadPresets,
   loadRegistry,
+  planPresetApply,
+  savePresets,
   saveRegistry,
   type AppSnapshot,
   type GlobalScan,
+  type Preset,
+  type PresetPlan,
   type ProjectScan,
   type ProjectsRegistry,
   type ScannedSkill,
@@ -17,7 +22,9 @@ import type { FindingDto, ProjectDto, SkillDto, SnapshotDto } from '../shared/ip
 
 export class StateService {
   private registry: ProjectsRegistry = { version: 1, projects: [] };
+  private presets: Preset[] = [];
   private lastSnapshot: SnapshotDto | null = null;
+  private lastCore: AppSnapshot | null = null;
 
   constructor(private readonly sidecarDir: string) {}
 
@@ -25,8 +32,43 @@ export class StateService {
     return join(this.sidecarDir, 'projects.json');
   }
 
+  private get presetsFile(): string {
+    return join(this.sidecarDir, 'presets.json');
+  }
+
   async init(): Promise<void> {
     this.registry = await loadRegistry(this.registryFile);
+    this.presets = (await loadPresets(this.presetsFile)).presets;
+  }
+
+  listPresets(): Preset[] {
+    return this.presets;
+  }
+
+  async upsertPreset(preset: Preset): Promise<void> {
+    this.presets = [...this.presets.filter((p) => p.name !== preset.name), preset].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    await savePresets(this.presetsFile, { version: 1, presets: this.presets });
+  }
+
+  async deletePreset(name: string): Promise<void> {
+    this.presets = this.presets.filter((p) => p.name !== name);
+    await savePresets(this.presetsFile, { version: 1, presets: this.presets });
+  }
+
+  /** Plan a preset apply against the freshest scan of the target project. */
+  async planPreset(
+    name: string,
+    projectRoot: string,
+    mode: 'merge' | 'sync',
+  ): Promise<PresetPlan | null> {
+    const preset = this.presets.find((p) => p.name === name);
+    if (!preset) return null;
+    if (!this.lastCore) await this.refresh();
+    const scan = this.lastCore?.projects.find((p) => p.root === projectRoot);
+    if (!scan) return null;
+    return planPresetApply(preset, mode, scan);
   }
 
   getCached(): SnapshotDto | null {
@@ -44,6 +86,7 @@ export class StateService {
         ...(stalenessToken ? { token: stalenessToken } : {}),
       },
     });
+    this.lastCore = snapshot;
     this.lastSnapshot = toDto(snapshot);
     return this.lastSnapshot;
   }

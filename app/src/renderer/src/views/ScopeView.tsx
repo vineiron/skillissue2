@@ -74,6 +74,36 @@ export function ScopeView({
     );
   };
 
+  const saveAsPreset = () => {
+    if (!project) return;
+    const name = window.prompt('Preset name:', `${project.name}-baseline`);
+    if (!name || !name.trim()) return;
+    const items = project.skills
+      .filter((s) => !s.alias && s.source)
+      .map((s) => ({
+        source: s.source!,
+        skill: s.name,
+        // Placement agents where present; 'codex' represents canonical-only
+        // (universal) skills — installing for codex recreates just the
+        // canonical folder, no extra links.
+        agents:
+          s.placements.length > 0 ? [...new Set(s.placements.map((p) => p.agent))] : ['codex'],
+      }));
+    const skipped = project.skills.filter((s) => !s.alias && !s.source).map((s) => s.name);
+    if (items.length === 0) {
+      window.alert('No skills with known sources in this project — nothing to save.');
+      return;
+    }
+    if (skipped.length > 0) {
+      window.alert(
+        `Note: skipped ${skipped.length} skill(s) without install provenance (unknown source): ${skipped.join(', ')}`,
+      );
+    }
+    void window.skillissue2
+      .savePreset({ name: name.trim(), description: `Saved from ${project.root}`, items })
+      .then(() => window.alert(`Preset "${name.trim()}" saved — find it under Presets.`));
+  };
+
   const removeSkill = (skill: SkillDto) => {
     if (!project) return;
     const placementList =
@@ -122,6 +152,9 @@ export function ScopeView({
             <>
               <button disabled={busy !== null} onClick={() => setAdding(true)}>
                 Add skill…
+              </button>
+              <button disabled={busy !== null} onClick={() => saveAsPreset()}>
+                Save as preset…
               </button>
               <button onClick={() => onRemoveProject(project.root)}>Unregister</button>
             </>
