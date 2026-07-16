@@ -1,0 +1,26 @@
+name: spike-spawn-stream
+
+on:
+  push:
+    paths:
+      - 'spikes/spawn-stream/**'
+      - '.github/workflows/spike-spawn-stream.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run spawn/stream spike
+        run: node spikes/spawn-stream/test.mjs
+        env:
+          DISABLE_TELEMETRY: '1'
