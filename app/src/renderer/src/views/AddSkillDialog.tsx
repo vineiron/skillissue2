@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { parseAddInput } from '../../../shared/parseAddInput';
 
 const AGENT_OPTIONS = ['claude-code', 'codex', 'cursor', 'github-copilot', 'opencode', 'windsurf'];
 
@@ -12,11 +13,42 @@ export function AddSkillDialog({
   const [source, setSource] = useState('');
   const [skills, setSkills] = useState('');
   const [agents, setAgents] = useState<string[]>(['claude-code']);
+  const [parseNote, setParseNote] = useState<string | null>(null);
 
   const toggleAgent = (a: string) =>
     setAgents((cur) => (cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a]));
 
-  const canSubmit = source.trim().length > 0 && agents.length > 0;
+  // Paste-tolerance: skills.sh's copy button yields whole commands/links —
+  // decompose them into the form's fields instead of shipping them raw.
+  const handleSourceChange = (value: string) => {
+    if (/\s/.test(value.trim()) || /skills\.sh\//i.test(value)) {
+      const parsed = parseAddInput(value);
+      if (parsed.source && (parsed.skills.length > 0 || parsed.notes.length > 0)) {
+        setSource(parsed.source);
+        if (parsed.skills.length > 0) {
+          setSkills((cur) => {
+            const merged = new Set([
+              ...cur
+                .split(',')
+                .map((x) => x.trim())
+                .filter(Boolean),
+              ...parsed.skills,
+            ]);
+            return [...merged].join(', ');
+          });
+        }
+        if (parsed.agents.length > 0) {
+          setAgents((cur) => [...new Set([...cur, ...parsed.agents])]);
+        }
+        setParseNote(parsed.notes.join(' · ') || 'pasted command parsed into fields');
+        return;
+      }
+    }
+    setParseNote(null);
+    setSource(value);
+  };
+
+  const canSubmit = source.trim().length > 0 && !/\s/.test(source.trim()) && agents.length > 0;
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -27,10 +59,11 @@ export function AddSkillDialog({
           <input
             autoFocus
             value={source}
-            onChange={(e) => setSource(e.target.value)}
-            placeholder="vercel-labs/agent-skills"
+            onChange={(e) => handleSourceChange(e.target.value)}
+            placeholder="vercel-labs/agent-skills — or paste a skills.sh command/link"
           />
         </label>
+        {parseNote && <p className="hint-inline">✓ {parseNote}</p>}
         <label>
           Skill names (comma-separated; empty = all skills in the source)
           <input
@@ -63,7 +96,7 @@ export function AddSkillDialog({
             disabled={!canSubmit}
             onClick={() =>
               onSubmit(
-                source.trim(),
+                parseAddInput(source).source,
                 skills
                   .split(',')
                   .map((s) => s.trim())

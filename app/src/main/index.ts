@@ -64,6 +64,7 @@ function registerIpc(): void {
       !state.isRegistered(r.projectRoot) ||
       typeof r.source !== 'string' ||
       r.source.length === 0 ||
+      /\s/.test(r.source) ||
       !isStringArray(r.skills) ||
       !isStringArray(r.agents)
     ) {
