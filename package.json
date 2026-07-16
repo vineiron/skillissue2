@@ -1,0 +1,25 @@
+{
+  "name": "skillissue2-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.29.3",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @skillissue2/app dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "package": "pnpm --filter @skillissue2/app package"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.5",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.64.0"
+  }
+}

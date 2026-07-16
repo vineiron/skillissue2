@@ -1,0 +1,30 @@
+appId: dev.skillissue2.app
+productName: skillissue2
+directories:
+  output: release
+files:
+  - out/**
+
+# Hardened fuses (D21): the binary can never be repurposed as a Node
+# interpreter, and only loads app code from the integrity-checked asar.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  # Unsigned-first (D14). electron-builder ad-hoc signs automatically when no
+  # identity is available — required on Apple Silicon (architecture §8.7).
+  category: public.app-category.developer-tools
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+
+publish: null

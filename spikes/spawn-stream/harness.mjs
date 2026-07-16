@@ -44,7 +44,7 @@ export function spawnStreaming(file, args, opts = {}) {
           }
         },
         flush() {
-          if (buf) emit(stream, buf), (buf = '');
+          if (buf) (emit(stream, buf), (buf = ''));
         },
       };
     };
@@ -102,7 +102,7 @@ export async function installCliPrefix(prefixDir) {
   const res = await spawnStreaming(
     'npm',
     ['install', '--prefix', prefixDir, '--no-audit', '--no-fund', CLI_PIN],
-    { shell: win, timeoutMs: 300_000 }
+    { shell: win, timeoutMs: 300_000 },
   );
   if (res.code !== 0) throw new Error(`npm install --prefix failed (exit ${res.code})`);
   return `${prefixDir}/node_modules/skills/bin/cli.mjs`;

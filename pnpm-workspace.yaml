@@ -1,0 +1,15 @@
+packages:
+  - core
+  - app
+
+# Shared dependency versions — pin once, reference with "catalog:" (t3code lesson #8)
+catalog:
+  '@types/node': ^20.19.0
+  typescript: ^5.9.3
+  vitest: ^4.1.10
+
+# Only these packages may run install scripts (electron downloads its binary,
+# esbuild installs its platform binary). Everything else: no lifecycle scripts.
+onlyBuiltDependencies:
+  - electron
+  - esbuild

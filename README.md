@@ -2,7 +2,17 @@
 
 A native desktop app for managing AI agent skills across all your projects.
 
-> **Status: pre-alpha — in design.** No code yet; we're doing decisions-first development. Everything is documented as we go.
+> **Status: pre-alpha — scaffold up, engines in progress.** Decisions-first development; everything is documented as we go.
+
+## Develop
+
+```
+pnpm install
+pnpm dev        # hardened Electron shell, ⌘K palette
+pnpm typecheck && pnpm test && pnpm lint
+```
+
+Node ≥20, pnpm ≥10. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Why
 

@@ -34,7 +34,7 @@ async function collectFiles(baseDir, currentDir, results) {
         const content = await readFile(fullPath);
         results.push({ relativePath: relative(baseDir, fullPath).split('\\').join('/'), content });
       }
-    })
+    }),
   );
 }
 

@@ -5,13 +5,7 @@
 import { mkdtemp, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  runViaNpx,
-  installCliPrefix,
-  runViaEntry,
-  spawnStreaming,
-  stripAnsi,
-} from './harness.mjs';
+import { runViaNpx, installCliPrefix, runViaEntry, spawnStreaming, stripAnsi } from './harness.mjs';
 
 const failures = [];
 const results = [];
@@ -19,9 +13,18 @@ const check = (name, ok, detail = '') => {
   results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
   if (!ok) failures.push(name);
 };
-const exists = (p) => access(p).then(() => true, () => false);
+const exists = (p) =>
+  access(p).then(
+    () => true,
+    () => false,
+  );
 const parseJsonOut = (lines) => {
-  const text = stripAnsi(lines.filter((l) => l.stream === 'stdout').map((l) => l.line).join('\n'));
+  const text = stripAnsi(
+    lines
+      .filter((l) => l.stream === 'stdout')
+      .map((l) => l.line)
+      .join('\n'),
+  );
   const start = text.search(/[[{]/);
   if (start === -1) throw new Error(`no JSON in output: ${text.slice(0, 200)}`);
   return JSON.parse(text.slice(start));
@@ -74,9 +77,13 @@ if (entry) {
   const add = await runViaEntry(
     entry,
     ['add', 'vercel-labs/agent-skills', '-s', 'deploy-to-vercel', '-a', 'codex', '-y'],
-    { cwd: proj, timeoutMs: 300_000 }
+    { cwd: proj, timeoutMs: 300_000 },
   );
-  check('B: add exits 0', add.code === 0, `${Date.now() - t}ms, ${add.lines.length} lines streamed`);
+  check(
+    'B: add exits 0',
+    add.code === 0,
+    `${Date.now() - t}ms, ${add.lines.length} lines streamed`,
+  );
   check('B: add streamed >0 lines', add.lines.length > 0);
   check('B: SKILL.md installed', await exists(skillMd));
   check('B: skills-lock.json written', await exists(join(proj, 'skills-lock.json')));
@@ -86,11 +93,10 @@ if (entry) {
   // "Successfully removed", nothing deleted. Only `--all` reliably clears canonical,
   // and even then the project lockfile entry is left behind (stale). The Mutator must
   // verify outcomes on disk, never trust exit codes.
-  const rem = await runViaEntry(
-    entry,
-    ['remove', '-s', 'deploy-to-vercel', '--all', '-y'],
-    { cwd: proj, timeoutMs: 180_000 }
-  );
+  const rem = await runViaEntry(entry, ['remove', '-s', 'deploy-to-vercel', '--all', '-y'], {
+    cwd: proj,
+    timeoutMs: 180_000,
+  });
   check('B: remove --all exits 0', rem.code === 0);
   check('B: SKILL.md gone after remove --all', !(await exists(skillMd)));
 }
@@ -104,10 +110,13 @@ check('watchdog fires + close resolves', wd.timedOut === true, `${Date.now() - t
 check('watchdog: nonzero exit/signal', wd.code !== 0 || wd.signal !== null);
 
 // 5) Partial line without trailing newline is flushed on close
-const pl = await spawnStreaming(process.execPath, ['-e', "process.stdout.write('partial-no-newline')"]);
+const pl = await spawnStreaming(process.execPath, [
+  '-e',
+  "process.stdout.write('partial-no-newline')",
+]);
 check(
   'partial line flushed',
-  pl.lines.some((l) => l.line === 'partial-no-newline')
+  pl.lines.some((l) => l.line === 'partial-no-newline'),
 );
 
 await rm(proj, { recursive: true, force: true });
