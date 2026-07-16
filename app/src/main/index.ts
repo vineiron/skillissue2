@@ -152,66 +152,71 @@ function registerIpc(): void {
     return state.listPresets();
   });
 
+  const validPresetReq = (
+    req: unknown,
+  ): req is { preset: string; projectRoots: string[]; mode: 'merge' | 'sync' } => {
+    const r = req as { preset: string; projectRoots: string[]; mode: 'merge' | 'sync' };
+    return (
+      !!r &&
+      typeof r.preset === 'string' &&
+      isStringArray(r.projectRoots) &&
+      r.projectRoots.length > 0 &&
+      r.projectRoots.every((root) => state.isRegistered(root)) &&
+      (r.mode === 'merge' || r.mode === 'sync')
+    );
+  };
+
   ipcMain.handle('presets:plan', async (_event, req: unknown) => {
-    const r = req as { preset: string; projectRoot: string; mode: 'merge' | 'sync' };
-    if (
-      !r ||
-      typeof r.preset !== 'string' ||
-      typeof r.projectRoot !== 'string' ||
-      !state.isRegistered(r.projectRoot) ||
-      (r.mode !== 'merge' && r.mode !== 'sync')
-    ) {
-      return null;
+    if (!validPresetReq(req)) return null;
+    const out = [];
+    for (const projectRoot of req.projectRoots) {
+      const plan = await state.planPreset(req.preset, projectRoot, req.mode);
+      if (plan) out.push({ projectRoot, plan });
     }
-    return state.planPreset(r.preset, r.projectRoot, r.mode);
+    return out;
   });
 
   ipcMain.handle('presets:apply', async (_event, req: unknown) => {
-    const r = req as { preset: string; projectRoot: string; mode: 'merge' | 'sync' };
-    if (
-      !r ||
-      typeof r.preset !== 'string' ||
-      typeof r.projectRoot !== 'string' ||
-      !state.isRegistered(r.projectRoot) ||
-      (r.mode !== 'merge' && r.mode !== 'sync')
-    ) {
-      return null;
+    if (!validPresetReq(req)) return null;
+    // Recompute every plan server-side at confirm time — never trust an
+    // echoed plan payload, never act on a stale preview. Fleet applies run
+    // project-by-project with per-item reporting (Dependabot lesson).
+    const results = [];
+    for (const projectRoot of req.projectRoots) {
+      const plan = await state.planPreset(req.preset, projectRoot, req.mode);
+      if (!plan) continue;
+      const items: ApplyItemDto[] = [];
+      for (const add of plan.adds) {
+        const report = await mutations.add({
+          projectDir: projectRoot,
+          source: add.source,
+          skills: [add.skill],
+          agents: add.agents,
+        });
+        items.push({
+          label: `add ${add.skill} (${add.agents.join(', ')})`,
+          ok: report.ok,
+          verified: report.verified,
+          notes: report.notes,
+        });
+      }
+      for (const rem of plan.removals) {
+        const report = await mutations.remove({
+          projectDir: projectRoot,
+          skills: [rem.skill],
+          agents: [rem.agent],
+          expectGonePaths: [rem.placementPath],
+        });
+        items.push({
+          label: `remove ${rem.skill} placement (${rem.agent})`,
+          ok: report.ok,
+          verified: report.verified,
+          notes: report.notes,
+        });
+      }
+      results.push({ projectRoot, plan, items });
     }
-    // Recompute the plan server-side at confirm time — never trust an echoed
-    // plan payload, never act on a stale preview.
-    const plan = await state.planPreset(r.preset, r.projectRoot, r.mode);
-    if (!plan) return null;
-
-    const items: ApplyItemDto[] = [];
-    for (const add of plan.adds) {
-      const report = await mutations.add({
-        projectDir: r.projectRoot,
-        source: add.source,
-        skills: [add.skill],
-        agents: add.agents,
-      });
-      items.push({
-        label: `add ${add.skill} (${add.agents.join(', ')})`,
-        ok: report.ok,
-        verified: report.verified,
-        notes: report.notes,
-      });
-    }
-    for (const rem of plan.removals) {
-      const report = await mutations.remove({
-        projectDir: r.projectRoot,
-        skills: [rem.skill],
-        agents: [rem.agent],
-        expectGonePaths: [rem.placementPath],
-      });
-      items.push({
-        label: `remove ${rem.skill} placement (${rem.agent})`,
-        ok: report.ok,
-        verified: report.verified,
-        notes: report.notes,
-      });
-    }
-    return { plan, items, snapshot: await state.refresh() };
+    return { results, snapshot: await state.refresh() };
   });
 
   ipcMain.handle('skills:reveal', (_event, path: unknown) => {

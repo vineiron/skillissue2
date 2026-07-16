@@ -8,7 +8,7 @@ import type {
   EnvReport,
   MutationReportDto,
   PresetDto,
-  PresetPlanDto,
+  ProjectPlanDto,
   RemoveSkillRequest,
   SnapshotDto,
   UpdateSkillsRequest,
@@ -42,12 +42,12 @@ const api = {
     ipcRenderer.invoke('presets:delete', name),
   planPreset: (req: {
     preset: string;
-    projectRoot: string;
+    projectRoots: string[];
     mode: 'merge' | 'sync';
-  }): Promise<PresetPlanDto | null> => ipcRenderer.invoke('presets:plan', req),
+  }): Promise<ProjectPlanDto[] | null> => ipcRenderer.invoke('presets:plan', req),
   applyPreset: (req: {
     preset: string;
-    projectRoot: string;
+    projectRoots: string[];
     mode: 'merge' | 'sync';
   }): Promise<ApplyPresetResponse | null> => ipcRenderer.invoke('presets:apply', req),
 };

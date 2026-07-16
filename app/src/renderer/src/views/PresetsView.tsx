@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type {
   ApplyPresetResponse,
   PresetDto,
-  PresetPlanDto,
+  ProjectPlanDto,
   SnapshotDto,
 } from '../../../shared/ipc';
 import { PresetEditor } from './PresetEditor';
@@ -112,12 +112,12 @@ export function PresetsView({
           snapshot={snapshot}
           busy={busy}
           onClose={() => setApplying(null)}
-          onApply={async (projectRoot, mode) => {
+          onApply={async (projectRoots, mode) => {
             setBusy(true);
             try {
               const res = await window.skillissue2.applyPreset({
                 preset: applying.name,
-                projectRoot,
+                projectRoots,
                 mode,
               });
               if (res) {
@@ -136,20 +136,25 @@ export function PresetsView({
         <div className="overlay" onClick={() => setResult(null)}>
           <div className="dialog" onClick={(e) => e.stopPropagation()}>
             <h2>
-              Applied “{result.plan.preset}” ({result.plan.mode})
+              Applied across {result.results.length} project{result.results.length === 1 ? '' : 's'}
             </h2>
-            {result.items.length === 0 ? (
-              <p className="hint-inline">Nothing to do — the project already matched.</p>
-            ) : (
-              <ul className="notes">
-                {result.items.map((it, i) => (
-                  <li key={i}>
-                    {it.verified ? '✓' : '✗'} {it.label}
-                    {!it.verified && ` — ${it.notes.join('; ')}`}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {result.results.map((r) => (
+              <section key={r.projectRoot}>
+                <h3 className="plan-project">{r.projectRoot}</h3>
+                {r.items.length === 0 ? (
+                  <p className="hint-inline">nothing to do — already matched</p>
+                ) : (
+                  <ul className="notes">
+                    {r.items.map((it, i) => (
+                      <li key={i}>
+                        {it.verified ? '✓' : '✗'} {it.label}
+                        {!it.verified && ` — ${it.notes.join('; ')}`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
             <div className="dialog-actions">
               <button onClick={() => setResult(null)}>Close</button>
             </div>
@@ -171,34 +176,49 @@ function ApplyWizard({
   snapshot: SnapshotDto;
   busy: boolean;
   onClose: () => void;
-  onApply: (projectRoot: string, mode: Mode) => void;
+  onApply: (projectRoots: string[], mode: Mode) => void;
 }) {
-  const [projectRoot, setProjectRoot] = useState(snapshot.projects[0]?.root ?? '');
+  const [selected, setSelected] = useState<string[]>(
+    snapshot.projects[0] ? [snapshot.projects[0].root] : [],
+  );
   const [mode, setMode] = useState<Mode>('merge');
-  const [plan, setPlan] = useState<PresetPlanDto | null>(null);
+  const [plans, setPlans] = useState<ProjectPlanDto[] | null>(null);
+
+  const toggle = (root: string) =>
+    setSelected((cur) => (cur.includes(root) ? cur.filter((r) => r !== root) : [...cur, root]));
 
   useEffect(() => {
-    setPlan(null);
-    if (!projectRoot) return;
+    setPlans(null);
+    if (selected.length === 0) return;
     void window.skillissue2
-      .planPreset({ preset: preset.name, projectRoot, mode })
-      .then((p) => setPlan(p));
-  }, [preset.name, projectRoot, mode]);
+      .planPreset({ preset: preset.name, projectRoots: selected, mode })
+      .then((p) => setPlans(p));
+  }, [preset.name, selected, mode]);
+
+  const totalChanges = (plans ?? []).reduce(
+    (n, p) => n + p.plan.adds.length + p.plan.removals.length,
+    0,
+  );
 
   return (
     <div className="overlay" onClick={onClose}>
       <div className="dialog" onClick={(e) => e.stopPropagation()}>
         <h2>Apply “{preset.name}”</h2>
-        <label>
-          Target project
-          <select value={projectRoot} onChange={(e) => setProjectRoot(e.target.value)}>
+        <fieldset>
+          <legend>Target projects ({selected.length} selected)</legend>
+          <div className="agent-grid">
             {snapshot.projects.map((p) => (
-              <option key={p.root} value={p.root}>
-                {p.name} — {p.root}
-              </option>
+              <label key={p.root} className="agent-check" title={p.root}>
+                <input
+                  type="checkbox"
+                  checked={selected.includes(p.root)}
+                  onChange={() => toggle(p.root)}
+                />
+                {p.name}
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
         <fieldset>
           <legend>Mode</legend>
           <label className="agent-check">
@@ -211,49 +231,61 @@ function ApplyWizard({
           </label>
         </fieldset>
 
-        {plan === null ? (
+        {selected.length === 0 ? (
+          <p className="hint-inline">select at least one project</p>
+        ) : plans === null ? (
           <p className="hint-inline">planning…</p>
         ) : (
           <div className="plan-preview">
-            <h3>Preview</h3>
-            {plan.adds.length === 0 && plan.removals.length === 0 && (
-              <p className="hint-inline">Nothing to change — project already matches.</p>
-            )}
-            {plan.adds.map((a, i) => (
-              <p key={`a${i}`} className="plan-line plan-add">
-                + add {a.skill} from {a.source} → {a.agents.join(', ')}
-              </p>
-            ))}
-            {plan.removals.map((r, i) => (
-              <p key={`r${i}`} className="plan-line plan-remove">
-                − remove {r.skill} placement ({r.agent})
-              </p>
-            ))}
-            {plan.warnings.map((w, i) => (
-              <p key={`w${i}`} className="plan-line plan-warn">
-                ⚠ {w}
-              </p>
-            ))}
-            {plan.untouched.length > 0 && (
-              <details>
-                <summary>{plan.untouched.length} untouched</summary>
-                {plan.untouched.map((u, i) => (
-                  <p key={i} className="plan-line">
-                    · {u.skill} — {u.reason}
+            <h3>
+              Preview — {totalChanges} change{totalChanges === 1 ? '' : 's'} across {plans.length}{' '}
+              project{plans.length === 1 ? '' : 's'}
+            </h3>
+            {plans.map((pp) => (
+              <section key={pp.projectRoot}>
+                <h4 className="plan-project">{pp.projectRoot}</h4>
+                {pp.plan.adds.length === 0 && pp.plan.removals.length === 0 && (
+                  <p className="hint-inline">nothing to change — already matches</p>
+                )}
+                {pp.plan.adds.map((a, i) => (
+                  <p key={`a${i}`} className="plan-line plan-add">
+                    + add {a.skill} from {a.source} → {a.agents.join(', ')}
                   </p>
                 ))}
-              </details>
-            )}
+                {pp.plan.removals.map((r, i) => (
+                  <p key={`r${i}`} className="plan-line plan-remove">
+                    − remove {r.skill} placement ({r.agent})
+                  </p>
+                ))}
+                {pp.plan.warnings.map((w, i) => (
+                  <p key={`w${i}`} className="plan-line plan-warn">
+                    ⚠ {w}
+                  </p>
+                ))}
+                {pp.plan.untouched.length > 0 && (
+                  <details>
+                    <summary>{pp.plan.untouched.length} untouched</summary>
+                    {pp.plan.untouched.map((u, i) => (
+                      <p key={i} className="plan-line">
+                        · {u.skill} — {u.reason}
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </section>
+            ))}
           </div>
         )}
 
         <div className="dialog-actions">
           <button onClick={onClose}>Cancel</button>
           <button
-            disabled={busy || !plan || (plan.adds.length === 0 && plan.removals.length === 0)}
-            onClick={() => onApply(projectRoot, mode)}
+            disabled={busy || !plans || totalChanges === 0}
+            onClick={() => onApply(selected, mode)}
           >
-            {busy ? 'applying…' : 'Apply'}
+            {busy
+              ? 'applying…'
+              : `Apply to ${selected.length} project${selected.length === 1 ? '' : 's'}`}
           </button>
         </div>
       </div>

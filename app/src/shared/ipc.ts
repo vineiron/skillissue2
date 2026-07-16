@@ -128,8 +128,12 @@ export interface ApplyItemDto {
   notes: string[];
 }
 
-export interface ApplyPresetResponse {
+export interface ProjectPlanDto {
+  projectRoot: string;
   plan: PresetPlanDto;
-  items: ApplyItemDto[];
+}
+
+export interface ApplyPresetResponse {
+  results: Array<{ projectRoot: string; plan: PresetPlanDto; items: ApplyItemDto[] }>;
   snapshot: SnapshotDto;
 }
