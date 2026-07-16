@@ -3,3 +3,11 @@
 // under vitest, the Electron main process, and (later) a CLI harness.
 
 export * from './model.js';
+export * from './hash.js';
+export * from './frontmatter.js';
+export * from './lockfiles.js';
+export * from './agents.js';
+export * from './scanner.js';
+export * from './sidecar.js';
+export * from './baseline.js';
+export * from './doctor.js';
