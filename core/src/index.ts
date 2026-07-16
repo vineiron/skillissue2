@@ -11,3 +11,7 @@ export * from './scanner.js';
 export * from './sidecar.js';
 export * from './baseline.js';
 export * from './doctor.js';
+export * from './spawn.js';
+export * from './mutator.js';
+export * from './staleness.js';
+export * from './planner.js';
