@@ -183,16 +183,29 @@ function ApplyWizard({
   );
   const [mode, setMode] = useState<Mode>('merge');
   const [plans, setPlans] = useState<ProjectPlanDto[] | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
 
   const toggle = (root: string) =>
     setSelected((cur) => (cur.includes(root) ? cur.filter((r) => r !== root) : [...cur, root]));
 
   useEffect(() => {
     setPlans(null);
+    setPlanError(null);
     if (selected.length === 0) return;
-    void window.skillissue2
+    window.skillissue2
       .planPreset({ preset: preset.name, projectRoots: selected, mode })
-      .then((p) => setPlans(p));
+      .then((p) => {
+        if (p === null) {
+          // Never a silent spinner: null = the main process rejected the
+          // request (most likely a stale dev main after an update).
+          setPlanError(
+            'Planning failed — the main process rejected the request. If you updated the app, fully restart it (quit + pnpm dev); also check the target projects are still registered.',
+          );
+        } else {
+          setPlans(p);
+        }
+      })
+      .catch((e: unknown) => setPlanError(`Planning crashed: ${String(e)}`));
   }, [preset.name, selected, mode]);
 
   const totalChanges = (plans ?? []).reduce(
@@ -233,6 +246,10 @@ function ApplyWizard({
 
         {selected.length === 0 ? (
           <p className="hint-inline">select at least one project</p>
+        ) : planError !== null ? (
+          <p className="hint-inline" role="alert">
+            ⚠ {planError}
+          </p>
         ) : plans === null ? (
           <p className="hint-inline">planning…</p>
         ) : (
