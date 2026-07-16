@@ -224,6 +224,24 @@ export function ScopeView({
       {scopeFindings.length > 0 && (
         <section>
           <h2>Scope findings</h2>
+          {project && scopeFindings.some((f) => f.type === 'orphaned-lock-entry') && (
+            <button
+              disabled={busy !== null}
+              onClick={async () => {
+                const res = await window.skillissue2.cleanLockOrphans(project.root);
+                if (res) {
+                  onSnapshot(res.snapshot);
+                  window.alert(
+                    res.removed.length > 0
+                      ? `Cleaned ${res.removed.length} stale lock entr${res.removed.length === 1 ? 'y' : 'ies'}: ${res.removed.join(', ')}`
+                      : 'Nothing to clean — entries were no longer orphaned.',
+                  );
+                }
+              }}
+            >
+              Clean stale lock entries
+            </button>
+          )}
           <FindingList findings={scopeFindings} />
         </section>
       )}

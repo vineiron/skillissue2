@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   addSkills,
   ensureCliInstalled,
+  removeProjectLockEntries,
   removeSkills,
   updateSkills,
   type MutationReport,
@@ -70,6 +71,17 @@ export class MutationService {
       agents: params.agents,
       expectGonePaths: params.expectGonePaths,
     });
+    // The CLI verifiably leaves stale lock entries after remove (.plans/02).
+    // After a disk-verified full removal, clean up exactly what we removed
+    // (D17 amendment) so the doctor doesn't nag about our own operation.
+    if (report.verified && params.agents === 'all') {
+      const cleaned = await removeProjectLockEntries(params.projectDir, params.skills);
+      if (cleaned.removed.length > 0) {
+        report.notes.push(
+          `lock: cleaned stale entries left by the CLI (${cleaned.removed.join(', ')})`,
+        );
+      }
+    }
     return toDto(report);
   }
 

@@ -219,6 +219,12 @@ function registerIpc(): void {
     return { results, snapshot: await state.refresh() };
   });
 
+  ipcMain.handle('locks:clean', async (_event, root: unknown) => {
+    if (typeof root !== 'string' || !state.isRegistered(root)) return null;
+    const removed = await state.cleanLockOrphans(root);
+    return { removed, snapshot: await state.refresh() };
+  });
+
   ipcMain.handle('skills:reveal', (_event, path: unknown) => {
     if (typeof path !== 'string') return;
     // Only reveal paths inside a registered project or the user's home.

@@ -6,6 +6,8 @@ import { basename, join, resolve } from 'node:path';
 import {
   collectSnapshot,
   loadPresets,
+  removeProjectLockEntries,
+  scanProject,
   loadRegistry,
   planPresetApply,
   savePresets,
@@ -115,6 +117,14 @@ export class StateService {
 
   isRegistered(root: string): boolean {
     return this.registry.projects.some((p) => p.path === root);
+  }
+
+  /** Re-verify orphans on disk, then clean exactly those lock entries. */
+  async cleanLockOrphans(root: string): Promise<string[]> {
+    const scan = await scanProject(root);
+    if (scan.orphanedLockEntries.length === 0) return [];
+    const r = await removeProjectLockEntries(root, scan.orphanedLockEntries);
+    return r.removed;
   }
 
   /** Reveal/reads are limited to registered roots and the user's home dir. */

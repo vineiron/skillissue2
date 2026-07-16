@@ -64,6 +64,8 @@ Ecosystem default (t3code, skills-manager, most of this space). Maximum adoption
 ### D17 · ✅ 2026-07-16 · State: CLI-authoritative lockfiles + our sidecar store *(was O10)*
 Mutations go through `npx skills`, so the CLI keeps writing its own lockfiles (which stay valid for every other tool). We read them defensively and maintain a **sidecar store** for what they can't hold: the project registry, presets, install-time content-hash baselines (for local-mod detection), and scan caches. We never write to their lockfile files.
 
+**Amendment (2026-07-16, dogfood finding #3):** one narrow exception — the CLI's `remove` verifiably leaves stale entries in `skills-lock.json` (.plans/02), which our own removes then triggered `orphaned-lock-entry` nagging about. After a **disk-verified** removal (and via an explicit "Clean stale lock entries" action for orphans left by direct CLI use), the app deletes exactly the orphaned keys, preserving the CLI's format (version-1 only; unknown versions never touched). Deleting keys the CLI forgot is cleanup of our own operation's side effects, not parallel state.
+
 ## Project ops
 
 ### D13 · ✅ 2026-07-16 · Contributions: open from day one *(was O4)*

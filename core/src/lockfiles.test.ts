@@ -91,3 +91,35 @@ describe('readGlobalLock', () => {
     expect((await readGlobalLock(p)).status).toBe('unsupported-version');
   });
 });
+
+describe('removeProjectLockEntries (D17 amendment: clean our own removes)', () => {
+  it('deletes exactly the named keys, preserves the rest sorted', async () => {
+    const d = await fixture();
+    const { removeProjectLockEntries } = await import('./lockfiles.js');
+    await writeFile(
+      join(d, 'skills-lock.json'),
+      JSON.stringify({
+        version: 1,
+        skills: { zeta: { computedHash: 'z' }, alpha: { computedHash: 'a', future: 1 } },
+      }),
+    );
+    const r = await removeProjectLockEntries(d, ['zeta', 'not-present']);
+    expect(r).toEqual({ status: 'cleaned', removed: ['zeta'] });
+    const after = await readProjectLock(d);
+    if (after.status === 'ok') {
+      expect(Object.keys(after.entries)).toEqual(['alpha']);
+      expect(after.entries['alpha']!['future']).toBe(1); // unknown fields preserved
+    }
+  });
+
+  it('never touches unsupported versions', async () => {
+    const d = await fixture();
+    const { removeProjectLockEntries } = await import('./lockfiles.js');
+    const raw = JSON.stringify({ version: 2, skills: { x: {} } });
+    await writeFile(join(d, 'skills-lock.json'), raw);
+    const r = await removeProjectLockEntries(d, ['x']);
+    expect(r.status).toBe('unsupported-version');
+    const { readFile: rf } = await import('node:fs/promises');
+    expect(await rf(join(d, 'skills-lock.json'), 'utf8')).toBe(raw);
+  });
+});

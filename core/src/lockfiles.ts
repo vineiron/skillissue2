@@ -2,7 +2,7 @@
 // undocumented formats that already breaking-changed once (global v<3 wiped).
 // Rules: never throw, never write, treat entries as hints — disk is truth.
 // Verified schemas: .plans/01, docs/research/skills-cli.md.
-import { readFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** Project lock: `skills-lock.json` at project root, schema version 1. */
@@ -91,4 +91,33 @@ async function readLock<E>(path: string, supportedVersion: number): Promise<Lock
 export function lockToken(entry: ProjectLockEntry | GlobalLockEntry): string | null {
   const t = (entry as ProjectLockEntry).computedHash ?? (entry as GlobalLockEntry).skillFolderHash;
   return typeof t === 'string' && t.length > 0 ? t : null;
+}
+
+/**
+ * Remove entries from the project lock — the ONLY write this app ever makes
+ * to a CLI-owned file (D17 amendment, 2026-07-16): the CLI's own `remove`
+ * verifiably leaves stale entries behind (.plans/02), so after a
+ * disk-verified removal we delete exactly those keys, preserving the CLI's
+ * format (version 1, alphabetically sorted skills). Unknown versions are
+ * never touched.
+ */
+export async function removeProjectLockEntries(
+  projectDir: string,
+  skills: string[],
+): Promise<{
+  status: 'cleaned' | 'missing' | 'unsupported-version' | 'unparseable';
+  removed: string[];
+}> {
+  const read = await readProjectLock(projectDir);
+  if (read.status !== 'ok') return { status: read.status, removed: [] };
+  const removed = skills.filter((s) => Object.hasOwn(read.entries, s));
+  if (removed.length === 0) return { status: 'cleaned', removed };
+  const remaining: Record<string, ProjectLockEntry> = {};
+  for (const key of Object.keys(read.entries).sort((a, b) => a.localeCompare(b))) {
+    if (!removed.includes(key)) remaining[key] = read.entries[key]!;
+  }
+  const tmp = `${read.path}.tmp-${process.pid}-${Date.now()}`;
+  await writeFile(tmp, JSON.stringify({ version: 1, skills: remaining }, null, 2) + '\n');
+  await rename(tmp, read.path);
+  return { status: 'cleaned', removed };
 }
